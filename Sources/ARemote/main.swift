@@ -13,7 +13,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let buttons = ButtonSource(), touch = TouchSource(), output = EventOutput()
     private let store = ProfileStore(), hud = HUD()
     private let screenMenu = ScreenMenu(), systemMenu = SystemMenu()
-    private let keyboard = ScreenKeyboard(), highlight = CursorHighlight()
+    private let keyboard = ScreenKeyboard(), highlight = CursorHighlight(), switcher = AppSwitcher()
+    private var switchedAt = Date.distantPast   // a choice in the app list; the app becomes active a moment later
+    private var menuOpenedAt = Date.distantPast, isDoublePress = false   // TV pressed twice
     private var touchpadOn = UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true
     private var holds: [RemoteButton: DispatchWorkItem] = [:]   // buttons that are down, waiting for a long press
     private var recent: [String] = []   // bundle IDs, the active app first
@@ -38,7 +40,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         buttons.onLog = { logger.notice("\($0, privacy: .public)") }
         touch.onLog = { logger.notice("\($0, privacy: .public)") }
         buttons.onEvent = { [unowned self] in handle($0) }
-        buttons.onRemoved = { [unowned self] in stopRepeat(); holds.values.forEach { $0.cancel() }; holds = [:]; output.releaseAll() }
+        buttons.onRemoved = { [unowned self] in stopRepeat(); holds.values.forEach { $0.cancel() }; holds = [:]; switcher.cancel(); output.releaseAll() }
         touch.onFrame = { [unowned self] in handle($0) }
         systemMenu.perform = { [output] in output.perform($0, app: $1) }
         FullScreen.pressArrow = { [output] right in output.perform(Action(right ? "key:ctrl+right" : "key:ctrl+left")!, app: "") }
@@ -47,11 +49,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             keyboard.open()
             swipe = SwipeEngine(step: 4.5)
         }
+        switcher.onClose = { [unowned self] in stopRepeat(); resetGestures() }
         keyboard.onClose = { [unowned self] in stopRepeat(); resetGestures() }
         systemMenu.notify = { [hud] in hud.show($0, symbol: "macwindow") }
         systemMenu.recentApps = { [unowned self] in recent }
         screenMenu.build = { [systemMenu] in systemMenu.root() }
-        screenMenu.onClose = { [unowned self] in resetGestures() }
+        screenMenu.onClose = { [unowned self] in stopRepeat(); resetGestures() }
         buttons.setSeize(true)
         buttons.start()
         touch.start()
@@ -65,19 +68,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         waitForPermission()
     }
 
-    func applicationWillTerminate(_: Notification) { output.releaseAll() }
+    func applicationWillTerminate(_: Notification) { switcher.cancel(); output.releaseAll() }
 
     private func handle(_ touches: [Touch]) {
         // 3 = touch-down, 4 = touching. Other states are hovering or lifting.
         let contacts = touches.filter { $0.state == 3 || $0.state == 4 }
             .map { PointerEngine.Contact(id: $0.id, x: Double($0.x), y: Double($0.y)) }
         let time = touches.first?.timestamp ?? 0
-        let overlay = screenMenu.isOpen || keyboard.isOpen
+        let overlay = screenMenu.isOpen || keyboard.isOpen || switcher.isOpen
         guard touchpadOn || overlay else { return }   // the menu and the keyboard cannot do without it
         guard mode == .trackpad, !overlay else {
             guard let direction = swipe.frame(contacts, time: time) else { return }
             if screenMenu.isOpen { screenMenu.handle(ScreenMenu.Input(direction)) }
             else if keyboard.isOpen { moveKey(direction) }
+            else if switcher.isOpen { if direction == .left || direction == .right { switcher.move(forward: direction == .right) } }
             else { run(Profile.Input(direction)) }
             return
         }
@@ -95,9 +99,31 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let down = e.value != 0
         lastButton = Date()
         logger.notice("button \(String(describing: button), privacy: .public) down=\(down) canPost=\(self.canPost)")
+        if switcher.isOpen {
+            holds.removeValue(forKey: button)?.cancel()
+            stopRepeat()
+            if button == .volumeUp || button == .volumeDown {
+                if down { startRepeat { [switcher] in switcher.move(forward: button == .volumeUp) } }
+                return
+            }
+            if button == .touchpad { swipe.clickChanged() }
+            guard down, button != .siri else { return }
+            if button == .touchpad || button == .playPause {
+                switchedAt = Date()
+                switcher.choose()
+            } else {
+                switcher.cancel()
+            }
+            return
+        }
         if keyboard.isOpen, button != .volumeUp, button != .volumeDown {
             holds.removeValue(forKey: button)?.cancel()
             handleKeyboard(button, down)
+            return
+        }
+        if screenMenu.isOpen, button == .volumeUp || button == .volumeDown {
+            stopRepeat()
+            if down { startRepeat { [screenMenu] in screenMenu.handle(button == .volumeUp ? .up : .down) } }
             return
         }
         if screenMenu.isOpen, [.touchpad, .playPause, .menu, .siri].contains(button) {
@@ -117,15 +143,30 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 guard mode == .trackpad else { run(.menu); return }
                 click(.right, true)
                 click(.right, false)
-            }, long: { [unowned self] in openPreviousApp() })
+            }, long: { [unowned self] in
+                output.releaseAll()
+                switcher.open()
+                swipe = SwipeEngine(step: 5.5)
+            })
         case .playPause:
             press(button, down, short: { [unowned self] in run(.playPause) }, long: { [unowned self] in run(.fullScreen) })
         case .siri: press(button, down, short: toggleMode, long: { [unowned self] in toggleTouchpad() })
         case .tv:
+            // The menu opens at once; a quick second press hides it again and goes to the previous app.
+            if down { isDoublePress = Date().timeIntervalSince(menuOpenedAt) < 0.4 }
             press(button, down, short: { [unowned self] in
                 output.releaseAll()
+                menuOpenedAt = .distantPast
+                if isDoublePress {
+                    screenMenu.close()
+                    openPreviousApp()
+                    return
+                }
                 screenMenu.toggle()
-                if screenMenu.isOpen { swipe = SwipeEngine(step: 4.5) }
+                if screenMenu.isOpen {
+                    swipe = SwipeEngine(step: 4.5)
+                    menuOpenedAt = Date()
+                }
             }, long: { [unowned self] in
                 screenMenu.close()
                 MissionControl.open()
@@ -236,6 +277,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         frontSite = app?.bundleURL.flatMap(WebApp.site)
         recent = [id] + recent.filter { $0 != id }
         applyProfile()
+        // Like the menu, the app list should lead to the full-screen window when there is one.
+        if let app, Date().timeIntervalSince(switchedAt) < 1 {
+            switchedAt = .distantPast
+            showFullScreen(app)
+        }
     }
 
     private func applyProfile() {

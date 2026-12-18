@@ -15,17 +15,19 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 | Touchpad, one finger | cursor or arrow keys | |
 | Touchpad, two fingers | scroll (trackpad mode) | |
 | Touchpad click | click, drag, or the profile's action | |
-| Menu | right click or Escape | previous app |
-| TV | on-screen menu | Mission Control |
+| Menu | right click or Escape | list of open apps (Cmd-Tab) |
+| TV | on-screen menu; pressed twice: previous app | Mission Control |
 | Siri | trackpad / remote mode | turn the touchpad off or on |
 | Play/Pause | play or pause the active player | full screen |
-| Volume | volume; switches Spaces in Mission Control | repeat |
+| Volume | volume; switches Spaces in Mission Control, moves through the menu and the app list | repeat |
 
-**On-screen menu:** swipe to move, Play or click to select, Menu to go back, TV to close. It has open apps, media, the keyboard, sound output, files, sleep and closing a window.
+**On-screen menu:** swipe or use the volume buttons to move, Play or click to select, Menu to go back, TV to close. It has open apps, media, the keyboard, sound output, files, sleep and closing a window.
+
+**List of open apps:** swipe left or right or use the volume buttons to move, Play or click to switch, Menu or TV to cancel. It closes by itself after 10 seconds.
 
 **On-screen keyboard:** Play or click types, Siri changes the language (Ukrainian / English), Menu or TV closes it.
 
-The touchpad works in the menu and on the keyboard even when it is turned off.
+The touchpad works in the menu, in the app list and on the keyboard even when it is turned off.
 
 ## Installation
 

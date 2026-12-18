@@ -150,12 +150,18 @@ final class SystemMenu {
 func launch(_ url: URL) {
     let path = url.standardizedFileURL.path
     let app = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.standardizedFileURL.path == path }
-    guard let app, let window = FullScreen.window(of: app.processIdentifier) else { open(url); return }
+    guard let app, showFullScreen(app, orElse: { open(url) }) else { open(url); return }
+}
+
+/// False when the app has no full-screen window. `orElse` runs when there is one, but it could not be shown.
+@discardableResult func showFullScreen(_ app: NSRunningApplication, orElse: @escaping () -> Void = {}) -> Bool {
+    guard let window = FullScreen.window(of: app.processIdentifier) else { return false }
     let start = Date()
     FullScreen.show(window, pid: app.processIdentifier) { step in
         logger.notice("full screen \(app.bundleIdentifier ?? "?", privacy: .public) window=\(window.id) by=\(step ?? "FAILED", privacy: .public) ms=\(Int(Date().timeIntervalSince(start) * 1000))")
-        if step == nil { open(url) }
+        if step == nil { orElse() }
     }
+    return true
 }
 
 /// Launch Services also brings a running app forward; a background app may not do that with activate().
