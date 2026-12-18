@@ -1,71 +1,71 @@
 # ARemote
 
-**Українська** · [English](README.en.md)
+**English** · [Українська](README.uk.md)
 
-Керування Mac пультом Apple TV Siri Remote першого покоління (A1962): курсор, медіа, екранне меню й клавіатура. Програма живе в рядку меню.
+Control a Mac with the first-generation Apple TV Siri Remote (A1962): cursor, media, an on-screen menu and a keyboard. The app lives in the menu bar. Its interface is in Ukrainian only, so menu items are quoted here with a translation.
 
-Перевірено лише на macOS 27.3 з Apple silicon і пультом A1962 (Bluetooth `004C:026D`). Інші пульти не розпізнаються.
+Tested only on macOS 27.3 with Apple silicon and an A1962 remote (Bluetooth `004C:026D`). Other remotes are not recognized.
 
-## Керування
+## Controls
 
-Пульт має два режими: **трекпад** (курсор) і **пульт** (свайпи працюють як стрілки). Режим вибирається за активною програмою, а Siri перемикає його вручну.
+The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as arrow keys). The active app selects the mode, and Siri switches it by hand.
 
-| Кнопка | Коротко | Довго (0,5 с) |
+| Button | Short press | Long press (0.5 s) |
 |---|---|---|
-| Тачпад, один палець | курсор або стрілки | |
-| Тачпад, два пальці | прокрутка (режим трекпада) | |
-| Натиск тачпада | клік, перетягування або дія профілю | |
-| Menu | правий клік або Escape | попередня програма |
-| TV | екранне меню | Mission Control |
-| Siri | режим трекпад / пульт | вимкнути або ввімкнути тачпад |
-| Play/Pause | відтворення в активному плеєрі | повний екран |
-| Гучність | гучність; у Mission Control перемикає простори | повтор |
+| Touchpad, one finger | cursor or arrow keys | |
+| Touchpad, two fingers | scroll (trackpad mode) | |
+| Touchpad click | click, drag, or the profile's action | |
+| Menu | right click or Escape | previous app |
+| TV | on-screen menu | Mission Control |
+| Siri | trackpad / remote mode | turn the touchpad off or on |
+| Play/Pause | play or pause the active player | full screen |
+| Volume | volume; switches Spaces in Mission Control | repeat |
 
-**Екранне меню:** свайпи рухають вибір, Play або натиск вибирає, Menu повертає назад, TV закриває. У ньому відкриті програми, медіа, клавіатура, аудіовихід, файли, сон і закриття вікна.
+**On-screen menu:** swipe to move, Play or click to select, Menu to go back, TV to close. It has open apps, media, the keyboard, sound output, files, sleep and closing a window.
 
-**Екранна клавіатура:** Play або натиск вводить, Siri змінює мову (українська / англійська), Menu або TV закриває.
+**On-screen keyboard:** Play or click types, Siri changes the language (Ukrainian / English), Menu or TV closes it.
 
-Тачпад у меню та на клавіатурі працює, навіть коли його вимкнено.
+The touchpad works in the menu and on the keyboard even when it is turned off.
 
-## Установлення
+## Installation
 
-Потрібні Command Line Tools (Xcode не потрібен) і сертифікат Apple Development у Keychain. Інший сертифікат можна задати через `SIGN_IDENTITY`. Підпис має бути сталим, інакше macOS забуватиме дозволи після кожної збірки.
+You need the Command Line Tools (Xcode is not required) and an Apple Development certificate in the Keychain. Set `SIGN_IDENTITY` to use another certificate. The signature has to stay the same, or macOS forgets the permissions after every build.
 
 ```sh
-scripts/install.sh --restart   # зібрати, встановити в ~/Applications і перезапустити
-scripts/install.sh             # лише зібрати й установити
-scripts/test.sh                # автотести
+scripts/install.sh --restart   # build, install to ~/Applications and restart
+scripts/install.sh             # only build and install
+scripts/test.sh                # automated tests
 ```
 
-Іншу теку задає `INSTALL_DIR`, наприклад `INSTALL_DIR=/Applications scripts/install.sh`.
+`INSTALL_DIR` sets another folder, for example `INSTALL_DIR=/Applications scripts/install.sh`.
 
-1. Спаруйте пульт у налаштуваннях Bluetooth. Якщо його не видно, потримайте Menu і «Гучність +» поруч із Mac.
-2. Закрийте інші програми для пульта (SiriMote, Remote Buddy): пульт може читати лише одна.
-3. Запустіть ARemote і надайте дозволи.
-4. За бажання ввімкніть у меню програми «Запускати при вході».
+1. Pair the remote in Bluetooth settings. If it does not show up, hold Menu and Volume Up close to the Mac.
+2. Quit other remote apps (SiriMote, Remote Buddy): only one can read the remote.
+3. Open ARemote and grant the permissions.
+4. If you like, turn on «Запускати при вході» (Open at login) in the app's menu.
 
-### Дозволи
+### Permissions
 
-| Дозвіл | Навіщо |
+| Permission | What it is for |
 |---|---|
-| Privacy & Security → System & App Protection Override, повний | курсор, клавіші, керування вікнами |
-| Automation → Spotify, Music | Play і треки саме в цих плеєрах; macOS запитає сама |
-| Теки (Документи, Завантаження тощо) | розділ «Файли»; macOS запитає сама |
+| Privacy & Security → System & App Protection Override, full | cursor, keys, window control |
+| Automation → Spotify, Music | Play and tracks in exactly these players; macOS asks by itself |
+| Folders (Documents, Downloads and so on) | the «Файли» (Files) section; macOS asks by itself |
 
-Перший дозвіл широкий: програма з ним може керувати всіма застосунками. Поки його немає, у меню ARemote видно пункт «Надати дозвіл на керування Mac…».
+The first permission is broad: an app that has it can control every other app. While it is missing, ARemote's menu shows «Надати дозвіл на керування Mac…» (Allow control of the Mac).
 
-## Профілі програм
+## App profiles
 
-Вбудовані профілі є для IINA, QuickTime, Apple TV, Music, Spotify, Keynote, YouTube, YouTube Music і Netflix. Власні додаються через «Редагувати профілі…», файл лежить тут:
+There are built-in profiles for IINA, QuickTime, Apple TV, Music, Spotify, Keynote, YouTube, YouTube Music and Netflix. Add your own with «Редагувати профілі…» (Edit profiles). The file is here:
 
 `~/Library/Application Support/ARemote/profiles.json`
 
-Він має пріоритет над вбудованими профілями, а для програм, яких у ньому немає, діють вбудовані. Зміни підхоплюються, коли відкрити меню ARemote; там же видно помилку у файлі.
+It takes priority over the built-in profiles, which still cover the apps it does not mention. Changes are picked up when you open ARemote's menu, and an error in the file is shown there too.
 
 ```json
 [
   {
-    "name": "Відео",
+    "name": "Video",
     "apps": ["com.colliderli.iina", "site:netflix.com"],
     "mode": "remote",
     "actions": {
@@ -77,43 +77,43 @@ scripts/test.sh                # автотести
 ]
 ```
 
-- **`apps`**: bundle ID або `site:адреса` для вебпрограм Safari та Chrome.
-- **`mode`**: `trackpad` або `remote`.
-- **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`. Чого немає, береться зі звичайного профілю.
+- **`apps`**: a bundle ID, or `site:address` for Safari and Chrome web apps.
+- **`mode`**: `trackpad` or `remote`.
+- **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`. Anything missing comes from the default profile.
 
-| Дія | Значення |
+| Action | Meaning |
 |---|---|
-| `key:cmd+shift+left` | клавіша з модифікаторами `cmd`, `shift`, `alt`, `ctrl` |
-| `media:next` | медіаклавіша (`volumeUp`, `volumeDown`, `playPause`, `next`, `previous`); плеєр вибирає macOS |
-| `player:playPause` | команда активному плеєру, Music або Spotify (`playPause`, `next`, `previous`) |
-| `fullscreen` | розгорнути або згорнути активне вікно |
-| `none` | нічого |
+| `key:cmd+shift+left` | a key with the modifiers `cmd`, `shift`, `alt`, `ctrl` |
+| `media:next` | a media key (`volumeUp`, `volumeDown`, `playPause`, `next`, `previous`); macOS picks the player |
+| `player:playPause` | a command to the active player, Music or Spotify (`playPause`, `next`, `previous`) |
+| `fullscreen` | enter or leave full screen in the active window |
+| `none` | nothing |
 
-Повний перелік клавіш: `codes` у `Sources/Profiles/Action.swift`.
+For all key names, see `codes` in `Sources/Profiles/Action.swift`.
 
-## Обмеження
+## Limitations
 
-- **Приватні API.** Тачпад читається через MultitouchSupport, а перехід до повноекранних вікон і визначення Mission Control спираються на внутрішню будову macOS. Оновлення системи може їх зламати.
-- **Пробудження.** Розбудити Mac пультом, імовірно, не вийде.
-- **YouTube і Netflix** керуються клавішами сайтів: якщо курсор стоїть у полі пошуку, Play надрукує там літеру.
-- **Мікрофон та ІЧ-передавач** пульта не підтримуються.
+- **Private APIs.** The touchpad is read through MultitouchSupport. Switching to full-screen windows and detecting Mission Control rely on macOS internals. A system update may break them.
+- **Waking up.** The remote probably cannot wake the Mac.
+- **YouTube and Netflix** are controlled with the sites' own keys: if the cursor is in the search field, Play types a character there.
+- **The remote's microphone and IR transmitter** are not supported.
 
-## Діагностика
+## Diagnostics
 
 ```sh
 /usr/bin/log show --last 10m --style compact --predicate 'subsystem == "local.aremote"'
 scripts/build.sh Probe && open dist/ARemoteProbe.app
 ```
 
-Проба показує сирі події кнопок і тачпада та стан дозволів. Перед нею закрийте ARemote.
+The probe shows raw button and touchpad events and the state of the permissions. Quit ARemote before you open it.
 
-## Будова
+## Structure
 
-| Модуль | Що робить |
+| Module | What it does |
 |---|---|
-| `RemoteInput`, `CMultitouch` | читання кнопок і тачпада |
-| `PointerEngine` | рух курсора, прокрутка, свайпи |
-| `Profiles` | профілі, дії, розпізнавання вебпрограм |
-| `MenuModel` | логіка меню та клавіатури |
-| `ARemote` | програма: вікна, надсилання подій, системні дії |
-| `Probe` | діагностична програма |
+| `RemoteInput`, `CMultitouch` | reading the buttons and the touchpad |
+| `PointerEngine` | cursor movement, scrolling, swipes |
+| `Profiles` | profiles, actions, web app detection |
+| `MenuModel` | menu and keyboard logic |
+| `ARemote` | the app: windows, sending events, system actions |
+| `Probe` | the diagnostic app |
