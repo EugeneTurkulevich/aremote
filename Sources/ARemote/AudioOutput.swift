@@ -21,7 +21,7 @@ enum AudioOutput {
             guard AudioObjectGetPropertyDataSize(id, &streams, 0, nil, &bytes) == noErr, bytes > 0,
                   read(id, kAudioDevicePropertyIsHidden, UInt32(0)) != 1 else { return nil }
             let name = read(id, kAudioObjectPropertyName, nil as Unmanaged<CFString>?) ?? nil
-            return Device(id: id, name: name.map { $0.takeRetainedValue() as String } ?? "Без назви")
+            return Device(id: id, name: name.map { $0.takeRetainedValue() as String } ?? tr("Untitled"))
         }
     }
 

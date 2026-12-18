@@ -99,13 +99,13 @@ struct MenuView: View {
                 }
                 .padding(.horizontal, 28).frame(height: Self.header)
                 if nav.page.items.isEmpty {
-                    Text(nav.page.loading ? "Завантаження… Якщо macOS питає дозвіл, закрийте меню кнопкою TV і дайте відповідь." : "Порожньо")
+                    Text(nav.page.loading ? tr("Loading… If macOS asks for permission, close the menu with TV and answer.") : tr("Empty"))
                         .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal, 28).frame(maxHeight: .infinity)
                 } else {
                     ForEach(Array(nav.visible(Self.rows)), id: \.self) { row(nav.page.items[$0], selected: $0 == nav.page.selection) }
                     Spacer(minLength: 0)
                 }
-                Text("Play або натиск: вибрати  ·  Menu: назад  ·  TV: закрити")
+                Text(tr("Play or click: select  ·  Menu: back  ·  TV: close"))
                     .font(.system(size: 13)).foregroundStyle(.secondary).frame(height: Self.footer)
             }
             .frame(width: Self.width, height: Self.size(nav).height)

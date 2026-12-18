@@ -2,7 +2,7 @@ public struct Profile: Codable {
     public enum Mode: String, Codable { case trackpad, remote }
     public enum Input: String, CaseIterable { case up, down, left, right, select, menu, playPause, fullScreen }
 
-    public let name: String
+    public let name: String                // built-in names are also translation keys
     public let apps: [String]              // bundle IDs, or "site:netflix.com" for web apps
     public let mode: Mode                  // chosen when the app comes to the front
     public let actions: [String: Action]   // Input name -> action; anything missing uses the fallback
@@ -18,16 +18,16 @@ public struct Profile: Codable {
         self.actions = Dictionary(uniqueKeysWithValues: actions.map { ($0.rawValue, Action($1)!) })
     }
 
-    public static let fallback = Profile("Звичайний", [], .trackpad, [
+    public static let fallback = Profile("Default", [], .trackpad, [
         .up: "key:up", .down: "key:down", .left: "key:left", .right: "key:right",
         .select: "key:return", .menu: "key:escape", .playPause: "media:playPause",
         .fullScreen: "fullscreen",
     ])
 
     public static let builtIn = [
-        Profile("Відео", ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"], .remote,
+        Profile("Video", ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"], .remote,
                 [.select: "key:space", .playPause: "key:space"]),
-        Profile("Музика", ["com.apple.Music", "com.spotify.client"], .remote,
+        Profile("Music", ["com.apple.Music", "com.spotify.client"], .remote,
                 [.left: "player:previous", .right: "player:next", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "player:playPause", .playPause: "player:playPause"]),
         // Web apps. They cannot be scripted, so use the sites' own shortcuts.
@@ -38,7 +38,7 @@ public struct Profile: Codable {
         Profile("YouTube Music", ["site:music.youtube.com"], .trackpad,
                 [.left: "key:k", .right: "key:j", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "key:space", .playPause: "key:space"]),
-        Profile("Презентація", ["com.apple.iWork.Keynote", "com.apple.Keynote"], .remote,
+        Profile("Presentation", ["com.apple.iWork.Keynote", "com.apple.Keynote"], .remote,
                 [.select: "key:right", .playPause: "key:alt+cmd+p"]),
     ]
 }

@@ -23,20 +23,20 @@ final class SystemMenu {
 
     func root() -> [MenuItem] {
         findWebApps()   // for the next time: apps come and go
-        var items = [MenuItem("Програми", .symbol("square.grid.2x2"), .open(switchApps)),
-                     MenuItem("Медіа", .symbol("play.tv"), .open(media)),
-                     MenuItem("Клавіатура", .symbol("keyboard"), .run(keyboard))]
+        var items = [MenuItem(tr("Apps"), .symbol("square.grid.2x2"), .open(switchApps)),
+                     MenuItem(tr("Media"), .symbol("play.tv"), .open(media)),
+                     MenuItem(tr("Keyboard"), .symbol("keyboard"), .run(keyboard))]
         for app in runningApps() where ["com.spotify.client", "com.apple.Music"].contains(app.bundleIdentifier) {
-            items.append(MenuItem("\(name(app)): пауза і треки", icon(app), .open { [unowned self] in player(app.bundleIdentifier!) }))
+            items.append(MenuItem(tr("%@: pause and tracks", name(app)), icon(app), .open { [unowned self] in player(app.bundleIdentifier!) }))
         }
-        let volume = AudioOutput.volume.map { AudioOutput.muted == true ? "вимкнено" : "\(Int(($0 * 100).rounded()))%" }
+        let volume = AudioOutput.volume.map { AudioOutput.muted == true ? tr("muted") : "\(Int(($0 * 100).rounded()))%" }
         // Last, so that one swipe up from the top reaches it.
-        let close = activeApp().map { a in [MenuItem("Закрити вікно: \(name(a))", .symbol("xmark.circle"), .run { [unowned self] in closeWindow(a) })] } ?? []
+        let close = activeApp().map { a in [MenuItem(tr("Close window: %@", name(a)), .symbol("xmark.circle"), .run { [unowned self] in closeWindow(a) })] } ?? []
         return items + [
-            MenuItem("Звук", .symbol("speaker.wave.2"), detail: volume, .open(sound)),
-            MenuItem("Файли", .symbol("folder"), .open(places)),
+            MenuItem(tr("Sound"), .symbol("speaker.wave.2"), detail: volume, .open(sound)),
+            MenuItem(tr("Files"), .symbol("folder"), .open(places)),
             MenuItem("Mission Control", .symbol("rectangle.3.group"), .run(missionControl)),
-            MenuItem("Сон і блокування", .symbol("moon"), .open(power)),
+            MenuItem(tr("Sleep and lock"), .symbol("moon"), .open(power)),
         ] + close
     }
 
@@ -48,7 +48,7 @@ final class SystemMenu {
     private func closeWindow(_ app: NSRunningApplication) {
         let closed = FullScreen.closeWindow(of: app.processIdentifier)
         logger.notice("close window of \(app.bundleIdentifier ?? "?", privacy: .public) -> \(closed)")
-        if !closed { notify("\(name(app)): немає вікна, яке можна закрити") }
+        if !closed { notify(tr("%@: no window to close", name(app))) }
     }
 
     // MARK: media
@@ -63,7 +63,7 @@ final class SystemMenu {
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.standardizedFileURL.path })
         return apps.compactMap { title, url in
             url.map { u in
-                MenuItem(title, .file(u.path), detail: running.contains(u.standardizedFileURL.path) ? "відкрито" : nil, .run { launch(u) })
+                MenuItem(title, .file(u.path), detail: running.contains(u.standardizedFileURL.path) ? tr("open") : nil, .run { launch(u) })
             }
         }
     }
@@ -87,14 +87,14 @@ final class SystemMenu {
         // The active app goes last, so the previous one is a single click away.
         if let first = apps.first, first.bundleIdentifier == recentApps().first { apps.append(apps.removeFirst()) }
         return apps.map { a in MenuItem(name(a), icon(a), .run { a.bundleURL.map(launch) }) } + [
-            MenuItem("Закрити вікно", .symbol("xmark.app"), .open { [unowned self] in
+            MenuItem(tr("Close window"), .symbol("xmark.app"), .open { [unowned self] in
                 runningApps().map { a in MenuItem(name(a), icon(a), .run { [unowned self] in closeWindow(a) }) }
             }),
         ]
     }
 
     private func player(_ app: String) -> [MenuItem] {
-        [("Відтворення / пауза", "playpause", .playPause), ("Наступний", "forward", .next), ("Попередній", "backward", .previous)]
+        [(tr("Play / pause"), "playpause", .playPause), (tr("Next"), "forward", .next), (tr("Previous"), "backward", .previous)]
             .map { (title: String, symbol: String, key: Action.MediaKey) in
                 MenuItem(title, .symbol(symbol), .update { [unowned self] in perform(.player(key), app) })
             }
@@ -105,7 +105,7 @@ final class SystemMenu {
     private func sound() -> [MenuItem] {
         let current = AudioOutput.current
         let mute = AudioOutput.muted.map { on in
-            [MenuItem("Вимкнути звук", .symbol("speaker.slash"), checked: on, .update { AudioOutput.setMuted(!on) })]
+            [MenuItem(tr("Mute"), .symbol("speaker.slash"), checked: on, .update { AudioOutput.setMuted(!on) })]
         } ?? []
         return AudioOutput.devices.map { d in
             MenuItem(d.name, .symbol("hifispeaker"), checked: d.id == current, .update { AudioOutput.select(d.id) })
@@ -117,15 +117,15 @@ final class SystemMenu {
     private func places() -> [MenuItem] {
         let fm = FileManager.default
         let dirs: [(String, String, FileManager.SearchPathDirectory)] = [
-            ("Фільми", "film", .moviesDirectory), ("Завантаження", "arrow.down.circle", .downloadsDirectory),
-            ("Робочий стіл", "menubar.dock.rectangle", .desktopDirectory), ("Документи", "doc", .documentDirectory),
-            ("Музика", "music.note", .musicDirectory), ("Зображення", "photo", .picturesDirectory),
+            (tr("Movies"), "film", .moviesDirectory), (tr("Downloads"), "arrow.down.circle", .downloadsDirectory),
+            (tr("Desktop"), "menubar.dock.rectangle", .desktopDirectory), (tr("Documents"), "doc", .documentDirectory),
+            (tr("Music"), "music.note", .musicDirectory), (tr("Pictures"), "photo", .picturesDirectory),
         ]
         return dirs.compactMap { title, symbol, dir in
             fm.urls(for: dir, in: .userDomainMask).first.map { url in MenuItem(title, .symbol(symbol), .load { list(url) }) }
         } + [
-            MenuItem("Домашня тека", .symbol("house"), .load { list(fm.homeDirectoryForCurrentUser) }),
-            MenuItem("Диски", .symbol("externaldrive"), .load { list(URL(fileURLWithPath: "/Volumes")) }),
+            MenuItem(tr("Home folder"), .symbol("house"), .load { list(fm.homeDirectoryForCurrentUser) }),
+            MenuItem(tr("Disks"), .symbol("externaldrive"), .load { list(URL(fileURLWithPath: "/Volumes")) }),
         ]
     }
 
@@ -139,9 +139,9 @@ final class SystemMenu {
             } }
         }
         return [
-            MenuItem("Вимкнути екран", .symbol("display"), .run(pmset("displaysleepnow"))),
-            MenuItem("Заблокувати", .symbol("lock"), .run { [unowned self] in perform(Action("key:ctrl+cmd+q")!, "") }),
-            MenuItem("Приспати Mac", .symbol("moon.zzz"), .run(pmset("sleepnow"))),
+            MenuItem(tr("Turn the display off"), .symbol("display"), .run(pmset("displaysleepnow"))),
+            MenuItem(tr("Lock"), .symbol("lock"), .run { [unowned self] in perform(Action("key:ctrl+cmd+q")!, "") }),
+            MenuItem(tr("Put the Mac to sleep"), .symbol("moon.zzz"), .run(pmset("sleepnow"))),
         ]
     }
 }
@@ -178,7 +178,7 @@ private func isFolder(_ url: URL) -> Bool {
 private func byName(_ a: URL, _ b: URL) -> Bool { a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending }
 
 private func list(_ dir: URL) -> [MenuItem] {
-    let finder = MenuItem("Відкрити у Finder", .symbol("macwindow"), .run { NSWorkspace.shared.open(dir) })
+    let finder = MenuItem(tr("Open in Finder"), .symbol("macwindow"), .run { NSWorkspace.shared.open(dir) })
     do {
         let all = try contents(dir).map { (url: $0, folder: isFolder($0)) }
             .sorted { $0.folder != $1.folder ? $0.folder : byName($0.url, $1.url) }
@@ -187,6 +187,6 @@ private func list(_ dir: URL) -> [MenuItem] {
                      folder ? .load { list(url) } : .run { NSWorkspace.shared.open(url) })
         } + [finder]
     } catch {
-        return [MenuItem("Немає доступу до теки", .symbol("exclamationmark.triangle"), detail: error.localizedDescription, .none), finder]
+        return [MenuItem(tr("No access to the folder"), .symbol("exclamationmark.triangle"), detail: error.localizedDescription, .none), finder]
     }
 }

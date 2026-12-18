@@ -110,11 +110,11 @@ final class App: NSObject, NSApplicationDelegate {
     }
 
     private func buildWindow() {
-        let seize = NSButton(checkboxWithTitle: "4. Забрати кнопки в системи (seize)", target: self, action: #selector(toggleSeize))
+        let seize = NSButton(checkboxWithTitle: "4. Take the buttons from the system (seize)", target: self, action: #selector(toggleSeize))
         let row = NSStackView(views: [
-            NSButton(title: "1. Дозвіл на введення", target: self, action: #selector(requestInputMonitoring)),
-            NSButton(title: "2. Дозвіл на керування", target: self, action: #selector(requestPostEvent)),
-            NSButton(title: "3. Тест курсора", target: self, action: #selector(testCursor)),
+            NSButton(title: "1. Allow input monitoring", target: self, action: #selector(requestInputMonitoring)),
+            NSButton(title: "2. Allow control", target: self, action: #selector(requestPostEvent)),
+            NSButton(title: "3. Test the cursor", target: self, action: #selector(testCursor)),
             seize,
         ])
         let scroll = NSScrollView()

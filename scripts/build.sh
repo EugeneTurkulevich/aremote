@@ -14,18 +14,23 @@ APP="dist/$NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$(swift build -c release --show-bin-path)/$PRODUCT" "$APP/Contents/MacOS/$NAME"
+if [ "$PRODUCT" = ARemote ]; then
+  plutil -lint -s Resources/*.lproj/*.strings
+  ditto Resources "$APP/Contents/Resources"
+fi
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>$ID</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleName</key><string>$NAME</string>
 <key>CFBundleExecutable</key><string>$NAME</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><$AGENT/>
-<key>NSAppleEventsUsageDescription</key><string>Щоб кнопки пульта керували саме активним плеєром.</string>
+<key>NSAppleEventsUsageDescription</key><string>Lets the remote control the active player.</string>
 </dict></plist>
 P
 codesign --force --options runtime --entitlements scripts/ARemote.entitlements --sign "${SIGN_IDENTITY:-Apple Development}" "$APP"

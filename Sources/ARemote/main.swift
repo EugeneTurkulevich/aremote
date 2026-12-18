@@ -61,7 +61,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         activate(NSWorkspace.shared.frontmostApplication)
 
         let trusted = AXIsProcessTrusted()
-        logger.notice("start trusted=\(trusted) post=\(CGPreflightPostEventAccess()) loginItem=\(SMAppService.mainApp.status.rawValue) path=\(Bundle.main.bundlePath, privacy: .public)")
+        logger.notice("start trusted=\(trusted) post=\(CGPreflightPostEventAccess()) loginItem=\(SMAppService.mainApp.status.rawValue) language=\(interfaceLanguage, privacy: .public) path=\(Bundle.main.bundlePath, privacy: .public)")
         waitForPermission()
     }
 
@@ -168,7 +168,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first { $0.activationPolicy == .regular }
             if let url = app?.bundleURL { launch(url); return }
         }
-        hud.show("Немає попередньої програми", symbol: "arrow.uturn.backward")
+        hud.show(tr("No previous app"), symbol: "arrow.uturn.backward")
     }
 
     // MARK: on-screen keyboard
@@ -212,7 +212,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         highlight.hide()
         resetGestures()
         logger.notice("touchpad on=\(self.touchpadOn)")
-        hud.show(touchpadOn ? "Тачпад увімкнено" : "Тачпад вимкнено", symbol: touchpadOn ? "hand.point.up.left" : "hand.raised.slash")
+        hud.show(touchpadOn ? tr("Touchpad on") : tr("Touchpad off"), symbol: touchpadOn ? "hand.point.up.left" : "hand.raised.slash")
     }
 
     private var touchpadAtStart: Bool { UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true }
@@ -257,7 +257,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         logger.notice("mode \(new.rawValue, privacy: .public), profile \(self.profile.name, privacy: .public)")
         // Stay quiet when apps are switched without the remote in hand.
         if Date().timeIntervalSince(lastButton) < 300 {
-            hud.show(new == .trackpad ? "Трекпад" : "Пульт: \(profile.name)",
+            hud.show(new == .trackpad ? tr("Trackpad") : tr("Remote: %@", tr(profile.name)),
                      symbol: new == .trackpad ? "cursorarrow" : "appletvremote.gen1")
         }
     }
@@ -288,34 +288,34 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         func info(_ s: String) { menu.addItem(withTitle: s, action: nil, keyEquivalent: "") }
         switch buttons.status {
-        case .disconnected: info("Пульт спить: натисніть будь-яку кнопку")
-        case .busy: info("Пульт зайнятий іншою програмою")
-        case .ready: info("Пульт підключено")
+        case .disconnected: info(tr("The remote is asleep: press any button"))
+        case .busy: info(tr("Another app is using the remote"))
+        case .ready: info(tr("The remote is connected"))
         }
         if !canPost {
-            menu.addItem(withTitle: "Надати дозвіл на керування Mac…", action: #selector(requestPermission), keyEquivalent: "").target = self
+            menu.addItem(withTitle: tr("Allow control of the Mac…"), action: #selector(requestPermission), keyEquivalent: "").target = self
         }
         menu.addItem(.separator())
-        info("Профіль: \(profile.name)")
-        for (title, value) in [("Режим: трекпад", Profile.Mode.trackpad), ("Режим: пульт", .remote)] {
+        info(tr("Profile: %@", tr(profile.name)))
+        for (title, value) in [(tr("Mode: trackpad"), Profile.Mode.trackpad), (tr("Mode: remote"), .remote)] {
             let i = menu.addItem(withTitle: title, action: #selector(chooseMode), keyEquivalent: "")
             i.target = self
             i.representedObject = value.rawValue
             i.state = mode == value ? .on : .off
         }
-        if let error = store.error { info("Помилка в profiles.json: \(error)") }
-        menu.addItem(withTitle: "Редагувати профілі…", action: #selector(editProfiles), keyEquivalent: "").target = self
+        if let error = store.error { info(tr("Error in profiles.json: %@", error)) }
+        menu.addItem(withTitle: tr("Edit profiles…"), action: #selector(editProfiles), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        for (title, value) in [("Курсор: повільно", 0.6), ("Курсор: звичайно", 1.0), ("Курсор: швидко", 1.6)] {
+        for (title, value) in [(tr("Cursor: slow"), 0.6), (tr("Cursor: normal"), 1.0), (tr("Cursor: fast"), 1.6)] {
             let i = menu.addItem(withTitle: title, action: #selector(setSpeed), keyEquivalent: "")
             i.target = self
             i.representedObject = value
             i.state = engine.speed == value ? .on : .off
         }
         menu.addItem(.separator())
-        for (title, on, action) in [("Тачпад пульта", touchpadOn, #selector(toggleTouchpad)),
-                                    ("Тачпад увімкнено після запуску", touchpadAtStart, #selector(toggleTouchpadAtStart)),
-                                    ("Підсвітка курсора", highlight.enabled, #selector(toggleHighlight))] {
+        for (title, on, action) in [(tr("Remote touchpad"), touchpadOn, #selector(toggleTouchpad)),
+                                    (tr("Touchpad on after launch"), touchpadAtStart, #selector(toggleTouchpadAtStart)),
+                                    (tr("Cursor spotlight"), highlight.enabled, #selector(toggleHighlight))] {
             let i = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
             i.target = self
             i.state = on ? .on : .off
@@ -323,7 +323,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         addLoginItem(to: menu)
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Вийти", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        menu.addItem(withTitle: tr("Quit"), action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
 
     @objc private func chooseMode(_ sender: NSMenuItem) {
@@ -347,11 +347,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func addLoginItem(to menu: NSMenu) {
         guard isInstalled else {
-            menu.addItem(withTitle: "Запускати при вході: спершу встановіть програму", action: nil, keyEquivalent: "")
+            menu.addItem(withTitle: tr("Open at login: install the app first"), action: nil, keyEquivalent: "")
             return
         }
         let status = SMAppService.mainApp.status
-        let title = status == .requiresApproval ? "Запускати при вході: підтвердьте в налаштуваннях…" : "Запускати при вході"
+        let title = status == .requiresApproval ? tr("Open at login: confirm in System Settings…") : tr("Open at login")
         let i = menu.addItem(withTitle: title, action: #selector(toggleLoginItem), keyEquivalent: "")
         i.target = self
         i.state = status == .enabled ? .on : .off

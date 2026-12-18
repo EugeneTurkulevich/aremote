@@ -14,6 +14,7 @@ let package = Package(
         .executableTarget(name: "Probe", dependencies: ["RemoteInput"]),
         .testTarget(name: "PointerEngineTests", dependencies: ["PointerEngine"]),
         .testTarget(name: "ProfilesTests", dependencies: ["Profiles"]),
+        .testTarget(name: "LocalizationTests"),
         .testTarget(name: "MenuModelTests", dependencies: ["MenuModel"]),
     ]
 )

@@ -2,7 +2,7 @@
 
 **English** · [Українська](README.uk.md)
 
-Control a Mac with the first-generation Apple TV Siri Remote (A1962): cursor, media, an on-screen menu and a keyboard. The app lives in the menu bar. Its interface is in Ukrainian only, so menu items are quoted here with a translation.
+Control a Mac with the first-generation Apple TV Siri Remote (A1962): cursor, media, an on-screen menu and a keyboard. The app lives in the menu bar. The interface is in English and Ukrainian and follows the system language.
 
 Tested only on macOS 27.3 with Apple silicon and an A1962 remote (Bluetooth `004C:026D`). Other remotes are not recognized.
 
@@ -42,7 +42,7 @@ scripts/test.sh                # automated tests
 1. Pair the remote in Bluetooth settings. If it does not show up, hold Menu and Volume Up close to the Mac.
 2. Quit other remote apps (SiriMote, Remote Buddy): only one can read the remote.
 3. Open ARemote and grant the permissions.
-4. If you like, turn on «Запускати при вході» (Open at login) in the app's menu.
+4. If you like, turn on “Open at login” in the app's menu.
 
 ### Permissions
 
@@ -50,13 +50,13 @@ scripts/test.sh                # automated tests
 |---|---|
 | Privacy & Security → System & App Protection Override, full | cursor, keys, window control |
 | Automation → Spotify, Music | Play and tracks in exactly these players; macOS asks by itself |
-| Folders (Documents, Downloads and so on) | the «Файли» (Files) section; macOS asks by itself |
+| Folders (Documents, Downloads and so on) | the “Files” section; macOS asks by itself |
 
-The first permission is broad: an app that has it can control every other app. While it is missing, ARemote's menu shows «Надати дозвіл на керування Mac…» (Allow control of the Mac).
+The first permission is broad: an app that has it can control every other app. While it is missing, ARemote's menu shows “Allow control of the Mac…”.
 
 ## App profiles
 
-There are built-in profiles for IINA, QuickTime, Apple TV, Music, Spotify, Keynote, YouTube, YouTube Music and Netflix. Add your own with «Редагувати профілі…» (Edit profiles). The file is here:
+There are built-in profiles for IINA, QuickTime, Apple TV, Music, Spotify, Keynote, YouTube, YouTube Music and Netflix. Add your own with “Edit profiles…”. The file is here:
 
 `~/Library/Application Support/ARemote/profiles.json`
 
@@ -117,6 +117,8 @@ The probe shows raw button and touchpad events and the state of the permissions.
 | `MenuModel` | menu and keyboard logic |
 | `ARemote` | the app: windows, sending events, system actions |
 | `Probe` | the diagnostic app |
+
+Translations are in `Resources/<language>.lproj`. The English text in the code is the key; a test checks that nothing is missing.
 
 ## License
 

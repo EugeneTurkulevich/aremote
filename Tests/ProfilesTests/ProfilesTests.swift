@@ -74,7 +74,7 @@ private func tempURL() -> URL {
     let store = ProfileStore(url: url)
     #expect(store.error == nil)
     #expect(store.profile(for: "com.spotify.client").name == "Mine")
-    #expect(store.profile(for: "com.colliderli.iina").name == "Відео")
+    #expect(store.profile(for: "com.colliderli.iina").name == "Video")
 }
 
 @Test(arguments: ["{", #"[{"name":"x","apps":["a"],"mode":"remote","actions":{"left":"boom"}}]"#,

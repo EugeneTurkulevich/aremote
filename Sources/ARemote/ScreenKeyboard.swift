@@ -7,7 +7,8 @@ final class ScreenKeyboard {
     var onClose: () -> Void = {}
     private(set) var isOpen = false
 
-    private var model = KeyboardModel(layout: UserDefaults.standard.string(forKey: "keyboardLayout").flatMap(KeyboardModel.Layout.init) ?? .uk)
+    private var model = KeyboardModel(layout: UserDefaults.standard.string(forKey: "keyboardLayout").flatMap(KeyboardModel.Layout.init)
+        ?? (interfaceLanguage == "uk" ? .uk : .en))
     private var idle: Timer?
     private let host: NSHostingView<KeyboardView>
     private lazy var panel = makeOverlay(host)
@@ -73,7 +74,7 @@ struct KeyboardView: View {
                 }
                 .frame(width: KeyboardModel.width * Self.unit)
             }
-            Text("Play або натиск: ввести  ·  Siri: мова  ·  Menu або TV: закрити")
+            Text(tr("Play or click: type  ·  Siri: language  ·  Menu or TV: close"))
                 .font(.system(size: 13)).foregroundStyle(.secondary).frame(height: Self.footer)
         }
         .padding(Self.padding)
@@ -92,9 +93,9 @@ struct KeyboardView: View {
     @ViewBuilder private func label(_ key: KeyboardModel.Key) -> some View {
         switch key {
         case let .char(c): Text(model.text(c)).font(.system(size: 25))
-        case .space: Text("пробіл").font(.system(size: 15))
+        case .space: Text(tr("space")).font(.system(size: 15))
         case .layout: Text(model.layout == .uk ? "УКР" : "ENG").font(.system(size: 16, weight: .medium))
-        case .symbols: Text(model.symbols ? "АБВ" : "#+=").font(.system(size: 16, weight: .medium))
+        case .symbols: Text(!model.symbols ? "#+=" : model.layout == .uk ? "АБВ" : "ABC").font(.system(size: 16, weight: .medium))
         case .shift: Image(systemName: model.shift == .locked ? "capslock.fill" : model.shift == .once ? "shift.fill" : "shift").font(.system(size: 19))
         case .delete: Image(systemName: "delete.left").font(.system(size: 19))
         case .enter: Image(systemName: "return").font(.system(size: 19))
