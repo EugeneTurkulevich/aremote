@@ -1,0 +1,192 @@
+import AppKit
+import MenuModel
+import Profiles
+
+/// Contents of the on-screen menu.
+final class SystemMenu {
+    var perform: (Action, String) -> Void = { _, _ in }   // action, target app
+    var missionControl: () -> Void = {}
+    var keyboard: () -> Void = {}
+    var notify: (String) -> Void = { _ in }
+    var recentApps: () -> [String] = { [] }               // bundle IDs, the active app first
+
+    private var webApps: [String: URL] = [:]              // site -> app
+
+    init() { findWebApps() }
+
+    private func findWebApps() {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let found = WebApp.installed()
+            DispatchQueue.main.async { self?.webApps = found }
+        }
+    }
+
+    func root() -> [MenuItem] {
+        findWebApps()   // for the next time: apps come and go
+        var items = [MenuItem("Програми", .symbol("square.grid.2x2"), .open(switchApps)),
+                     MenuItem("Медіа", .symbol("play.tv"), .open(media)),
+                     MenuItem("Клавіатура", .symbol("keyboard"), .run(keyboard))]
+        for app in runningApps() where ["com.spotify.client", "com.apple.Music"].contains(app.bundleIdentifier) {
+            items.append(MenuItem("\(name(app)): пауза і треки", icon(app), .open { [unowned self] in player(app.bundleIdentifier!) }))
+        }
+        let volume = AudioOutput.volume.map { AudioOutput.muted == true ? "вимкнено" : "\(Int(($0 * 100).rounded()))%" }
+        // Last, so that one swipe up from the top reaches it.
+        let close = activeApp().map { a in [MenuItem("Закрити вікно: \(name(a))", .symbol("xmark.circle"), .run { [unowned self] in closeWindow(a) })] } ?? []
+        return items + [
+            MenuItem("Звук", .symbol("speaker.wave.2"), detail: volume, .open(sound)),
+            MenuItem("Файли", .symbol("folder"), .open(places)),
+            MenuItem("Mission Control", .symbol("rectangle.3.group"), .run(missionControl)),
+            MenuItem("Сон і блокування", .symbol("moon"), .open(power)),
+        ] + close
+    }
+
+    private func activeApp() -> NSRunningApplication? {
+        guard let a = NSWorkspace.shared.frontmostApplication, a.activationPolicy == .regular else { return nil }
+        return a
+    }
+
+    private func closeWindow(_ app: NSRunningApplication) {
+        let closed = FullScreen.closeWindow(of: app.processIdentifier)
+        logger.notice("close window of \(app.bundleIdentifier ?? "?", privacy: .public) -> \(closed)")
+        if !closed { notify("\(name(app)): немає вікна, яке можна закрити") }
+    }
+
+    // MARK: media
+
+    /// Apps that are not installed are left out.
+    private func media() -> [MenuItem] {
+        let apps: [(String, URL?)] = [
+            ("Spotify", installed("com.spotify.client")), ("Apple TV", installed("com.apple.TV")),
+            ("Netflix", webApps["netflix.com"]), ("YouTube", webApps["youtube.com"]),
+            ("IINA", installed("com.colliderli.iina")),
+        ]
+        let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.standardizedFileURL.path })
+        return apps.compactMap { title, url in
+            url.map { u in
+                MenuItem(title, .file(u.path), detail: running.contains(u.standardizedFileURL.path) ? "відкрито" : nil, .run { launch(u) })
+            }
+        }
+    }
+
+    private func installed(_ id: String) -> URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) }
+
+    // MARK: apps
+
+    private func runningApps() -> [NSRunningApplication] {
+        let recent = recentApps()
+        func rank(_ a: NSRunningApplication) -> Int { recent.firstIndex(of: a.bundleIdentifier ?? "") ?? .max }
+        return NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
+            .sorted { (rank($0), name($0)) < (rank($1), name($1)) }
+    }
+
+    private func name(_ a: NSRunningApplication) -> String { a.localizedName ?? a.bundleIdentifier ?? "?" }
+    private func icon(_ a: NSRunningApplication) -> MenuItem.Icon { a.bundleURL.map { .file($0.path) } ?? .symbol("app") }
+
+    private func switchApps() -> [MenuItem] {
+        var apps = runningApps()
+        // The active app goes last, so the previous one is a single click away.
+        if let first = apps.first, first.bundleIdentifier == recentApps().first { apps.append(apps.removeFirst()) }
+        return apps.map { a in MenuItem(name(a), icon(a), .run { a.bundleURL.map(launch) }) } + [
+            MenuItem("Закрити вікно", .symbol("xmark.app"), .open { [unowned self] in
+                runningApps().map { a in MenuItem(name(a), icon(a), .run { [unowned self] in closeWindow(a) }) }
+            }),
+        ]
+    }
+
+    private func player(_ app: String) -> [MenuItem] {
+        [("Відтворення / пауза", "playpause", .playPause), ("Наступний", "forward", .next), ("Попередній", "backward", .previous)]
+            .map { (title: String, symbol: String, key: Action.MediaKey) in
+                MenuItem(title, .symbol(symbol), .update { [unowned self] in perform(.player(key), app) })
+            }
+    }
+
+    // MARK: sound
+
+    private func sound() -> [MenuItem] {
+        let current = AudioOutput.current
+        let mute = AudioOutput.muted.map { on in
+            [MenuItem("Вимкнути звук", .symbol("speaker.slash"), checked: on, .update { AudioOutput.setMuted(!on) })]
+        } ?? []
+        return AudioOutput.devices.map { d in
+            MenuItem(d.name, .symbol("hifispeaker"), checked: d.id == current, .update { AudioOutput.select(d.id) })
+        } + mute
+    }
+
+    // MARK: files
+
+    private func places() -> [MenuItem] {
+        let fm = FileManager.default
+        let dirs: [(String, String, FileManager.SearchPathDirectory)] = [
+            ("Фільми", "film", .moviesDirectory), ("Завантаження", "arrow.down.circle", .downloadsDirectory),
+            ("Робочий стіл", "menubar.dock.rectangle", .desktopDirectory), ("Документи", "doc", .documentDirectory),
+            ("Музика", "music.note", .musicDirectory), ("Зображення", "photo", .picturesDirectory),
+        ]
+        return dirs.compactMap { title, symbol, dir in
+            fm.urls(for: dir, in: .userDomainMask).first.map { url in MenuItem(title, .symbol(symbol), .load { list(url) }) }
+        } + [
+            MenuItem("Домашня тека", .symbol("house"), .load { list(fm.homeDirectoryForCurrentUser) }),
+            MenuItem("Диски", .symbol("externaldrive"), .load { list(URL(fileURLWithPath: "/Volumes")) }),
+        ]
+    }
+
+    // MARK: power
+
+    private func power() -> [MenuItem] {
+        // The pause lets the button release arrive first: it could wake the display again.
+        func pmset(_ command: String) -> () -> Void {
+            { DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/pmset"), arguments: [command])
+            } }
+        }
+        return [
+            MenuItem("Вимкнути екран", .symbol("display"), .run(pmset("displaysleepnow"))),
+            MenuItem("Заблокувати", .symbol("lock"), .run { [unowned self] in perform(Action("key:ctrl+cmd+q")!, "") }),
+            MenuItem("Приспати Mac", .symbol("moon.zzz"), .run(pmset("sleepnow"))),
+        ]
+    }
+}
+
+/// Opens the app, or brings it forward when it runs: its full-screen window first, if there is one.
+func launch(_ url: URL) {
+    let path = url.standardizedFileURL.path
+    let app = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.standardizedFileURL.path == path }
+    guard let app, let window = FullScreen.window(of: app.processIdentifier) else { open(url); return }
+    let start = Date()
+    FullScreen.show(window, pid: app.processIdentifier) { step in
+        logger.notice("full screen \(app.bundleIdentifier ?? "?", privacy: .public) window=\(window.id) by=\(step ?? "FAILED", privacy: .public) ms=\(Int(Date().timeIntervalSince(start) * 1000))")
+        if step == nil { open(url) }
+    }
+}
+
+/// Launch Services also brings a running app forward; a background app may not do that with activate().
+private func open(_ url: URL) {
+    NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+        if let error { logger.error("open app: \(error.localizedDescription, privacy: .public)") }
+    }
+}
+
+private func contents(_ dir: URL) throws -> [URL] {
+    try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey, .isPackageKey],
+                                                options: .skipsHiddenFiles)
+}
+
+private func isFolder(_ url: URL) -> Bool {
+    let v = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+    return v?.isDirectory == true && v?.isPackage != true
+}
+
+private func byName(_ a: URL, _ b: URL) -> Bool { a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending }
+
+private func list(_ dir: URL) -> [MenuItem] {
+    let finder = MenuItem("Відкрити у Finder", .symbol("macwindow"), .run { NSWorkspace.shared.open(dir) })
+    do {
+        let all = try contents(dir).map { (url: $0, folder: isFolder($0)) }
+            .sorted { $0.folder != $1.folder ? $0.folder : byName($0.url, $1.url) }
+        return all.map { url, folder in
+            MenuItem(FileManager.default.displayName(atPath: url.path), .file(url.path),
+                     folder ? .load { list(url) } : .run { NSWorkspace.shared.open(url) })
+        } + [finder]
+    } catch {
+        return [MenuItem("Немає доступу до теки", .symbol("exclamationmark.triangle"), detail: error.localizedDescription, .none), finder]
+    }
+}

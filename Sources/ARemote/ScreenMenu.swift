@@ -1,0 +1,140 @@
+import AppKit
+import MenuModel
+import SwiftUI
+
+/// The on-screen menu window. It never takes focus, so the app behind stays active.
+final class ScreenMenu {
+    enum Input { case up, down, enter, back }
+
+    var build: () -> [MenuItem] = { [] }
+    var onClose: () -> Void = {}
+    private(set) var isOpen = false
+
+    private var nav: MenuNavigator?
+    private var idle: Timer?
+    private let host = NSHostingView(rootView: MenuView(nav: nil))
+    private lazy var panel: NSPanel = {
+        host.sizingOptions = []
+        return makeOverlay(host)
+    }()
+
+    func toggle() { isOpen ? close() : open() }
+
+    func open() {
+        guard !isOpen else { return }
+        isOpen = true
+        nav = MenuNavigator(title: "ARemote", build)
+        show()
+        panel.orderFrontRegardless()
+    }
+
+    func close() {
+        guard isOpen else { return }
+        isOpen = false
+        idle?.invalidate()
+        nav = nil
+        panel.orderOut(nil)
+        onClose()
+    }
+
+    func handle(_ input: Input) {
+        guard isOpen else { return }
+        switch input {
+        case .up: nav?.move(-1)
+        case .down: nav?.move(1)
+        case .back:
+            if nav?.back() != true { close(); return }
+        case .enter:
+            switch nav?.select() {
+            case let .close(action):
+                close()
+                action()
+                return
+            case let .load(page, build):
+                DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                    let items = build()
+                    DispatchQueue.main.async {
+                        guard let self, self.isOpen else { return }
+                        self.nav?.fill(page: page, items)
+                        self.show()
+                    }
+                }
+            case .stay, nil: break
+            }
+        }
+        show()
+    }
+
+    private func show() {
+        guard let nav else { return }
+        host.rootView = MenuView(nav: nav)
+        let size = MenuView.size(nav)
+        if let f = activeScreen()?.visibleFrame {
+            panel.setFrame(NSRect(x: f.midX - size.width / 2, y: f.midY - size.height / 2, width: size.width, height: size.height), display: true)
+        }
+        idle?.invalidate()
+        let t = Timer(timeInterval: 45, repeats: false) { [weak self] _ in self?.close() }
+        RunLoop.main.add(t, forMode: .common)
+        idle = t
+    }
+}
+
+struct MenuView: View {
+    static let rows = 9, rowHeight = 50.0, header = 62.0, footer = 44.0, width = 600.0
+    let nav: MenuNavigator?
+
+    static func size(_ nav: MenuNavigator) -> CGSize {
+        CGSize(width: width, height: header + footer + rowHeight * Double(max(2, min(rows, nav.page.items.count))))
+    }
+
+    var body: some View {
+        if let nav {
+            VStack(spacing: 0) {
+                HStack {
+                    Text(nav.page.title).font(.system(size: 24, weight: .semibold)).lineLimit(1)
+                    Spacer()
+                    if nav.page.items.count > Self.rows {
+                        Text("\(nav.page.selection + 1) / \(nav.page.items.count)").monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 28).frame(height: Self.header)
+                if nav.page.items.isEmpty {
+                    Text(nav.page.loading ? "Завантаження… Якщо macOS питає дозвіл, закрийте меню кнопкою TV і дайте відповідь." : "Порожньо")
+                        .multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal, 28).frame(maxHeight: .infinity)
+                } else {
+                    ForEach(Array(nav.visible(Self.rows)), id: \.self) { row(nav.page.items[$0], selected: $0 == nav.page.selection) }
+                    Spacer(minLength: 0)
+                }
+                Text("Play або натиск: вибрати  ·  Menu: назад  ·  TV: закрити")
+                    .font(.system(size: 13)).foregroundStyle(.secondary).frame(height: Self.footer)
+            }
+            .frame(width: Self.width, height: Self.size(nav).height)
+        }
+    }
+
+    private func row(_ item: MenuItem, selected: Bool) -> some View {
+        HStack(spacing: 14) {
+            icon(item.icon).frame(width: 30, height: 30)
+            Text(item.title).lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 8)
+            if let detail = item.detail { Text(detail).font(.system(size: 15)).lineLimit(1).opacity(0.7) }
+            if item.checked { Image(systemName: "checkmark") }
+            switch item.effect {
+            case .open, .load: Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).opacity(0.5)
+            default: EmptyView()
+            }
+        }
+        .font(.system(size: 20))
+        .foregroundStyle(selected ? Color.white : Color.primary)
+        .padding(.horizontal, 14).frame(height: Self.rowHeight)
+        .background(RoundedRectangle(cornerRadius: 12).fill(selected ? Color.accentColor : .clear))
+        .padding(.horizontal, 14)
+    }
+
+    @ViewBuilder private func icon(_ icon: MenuItem.Icon) -> some View {
+        switch icon {
+        case let .symbol(name): Image(systemName: name)
+        case let .file(path): Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable()
+        }
+    }
+}

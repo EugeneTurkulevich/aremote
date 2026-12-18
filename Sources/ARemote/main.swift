@@ -1,0 +1,426 @@
+import AppKit
+import ApplicationServices
+import MenuModel
+import os
+import PointerEngine
+import Profiles
+import RemoteInput
+import ServiceManagement
+
+let logger = Logger(subsystem: "local.aremote", category: "app")
+
+final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let buttons = ButtonSource(), touch = TouchSource(), output = EventOutput()
+    private let store = ProfileStore(), hud = HUD()
+    private let screenMenu = ScreenMenu(), systemMenu = SystemMenu()
+    private let keyboard = ScreenKeyboard(), highlight = CursorHighlight()
+    private var touchpadOn = UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true
+    private var holds: [RemoteButton: DispatchWorkItem] = [:]   // buttons that are down, waiting for a long press
+    private var recent: [String] = []   // bundle IDs, the active app first
+    private var engine = PointerEngine(), swipe = SwipeEngine()
+    private var mode = Profile.Mode.trackpad
+    private var profile = Profile.fallback
+    private var chosenModes: [String: Profile.Mode] = [:]   // set by hand, kept per app until quit
+    private var frontID = "", frontSite: String?
+    private var lastButton = Date.distantPast
+    private var item: NSStatusItem!
+    private var repeatTimer: Timer?
+    private var canPost = false
+
+    func applicationDidFinishLaunching(_: Notification) {
+        item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "appletvremote.gen1", accessibilityDescription: "ARemote")
+        let menu = NSMenu()
+        menu.delegate = self
+        item.menu = menu
+
+        engine.speed = UserDefaults.standard.object(forKey: "speed") as? Double ?? 1
+        buttons.onLog = { logger.notice("\($0, privacy: .public)") }
+        touch.onLog = { logger.notice("\($0, privacy: .public)") }
+        buttons.onEvent = { [unowned self] in handle($0) }
+        buttons.onRemoved = { [unowned self] in stopRepeat(); holds.values.forEach { $0.cancel() }; holds = [:]; output.releaseAll() }
+        touch.onFrame = { [unowned self] in handle($0) }
+        systemMenu.perform = { [output] in output.perform($0, app: $1) }
+        FullScreen.pressArrow = { [output] right in output.perform(Action(right ? "key:ctrl+right" : "key:ctrl+left")!, app: "") }
+        systemMenu.missionControl = MissionControl.open
+        systemMenu.keyboard = { [unowned self] in
+            keyboard.open()
+            swipe = SwipeEngine(step: 4.5)
+        }
+        keyboard.onClose = { [unowned self] in stopRepeat(); resetGestures() }
+        systemMenu.notify = { [hud] in hud.show($0, symbol: "macwindow") }
+        systemMenu.recentApps = { [unowned self] in recent }
+        screenMenu.build = { [systemMenu] in systemMenu.root() }
+        screenMenu.onClose = { [unowned self] in resetGestures() }
+        buttons.setSeize(true)
+        buttons.start()
+        touch.start()
+
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated),
+                                                          name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        activate(NSWorkspace.shared.frontmostApplication)
+
+        let trusted = AXIsProcessTrusted()
+        logger.notice("start trusted=\(trusted) post=\(CGPreflightPostEventAccess()) loginItem=\(SMAppService.mainApp.status.rawValue) path=\(Bundle.main.bundlePath, privacy: .public)")
+        waitForPermission()
+    }
+
+    func applicationWillTerminate(_: Notification) { output.releaseAll() }
+
+    private func handle(_ touches: [Touch]) {
+        // 3 = touch-down, 4 = touching. Other states are hovering or lifting.
+        let contacts = touches.filter { $0.state == 3 || $0.state == 4 }
+            .map { PointerEngine.Contact(id: $0.id, x: Double($0.x), y: Double($0.y)) }
+        let time = touches.first?.timestamp ?? 0
+        let overlay = screenMenu.isOpen || keyboard.isOpen
+        guard touchpadOn || overlay else { return }   // the menu and the keyboard cannot do without it
+        guard mode == .trackpad, !overlay else {
+            guard let direction = swipe.frame(contacts, time: time) else { return }
+            if screenMenu.isOpen { screenMenu.handle(ScreenMenu.Input(direction)) }
+            else if keyboard.isOpen { moveKey(direction) }
+            else { run(Profile.Input(direction)) }
+            return
+        }
+        var position: CGPoint?
+        switch engine.frame(contacts, time: time) {
+        case let .move(dx, dy): position = output.move(dx: dx, dy: dy)
+        case let .scroll(dx, dy): output.scroll(dx: dx, dy: dy)
+        case nil: break
+        }
+        if !contacts.isEmpty { highlight.show(at: position ?? output.cursor) }
+    }
+
+    private func handle(_ e: ButtonEvent) {
+        guard let button = RemoteButton(e) else { return }
+        let down = e.value != 0
+        lastButton = Date()
+        logger.notice("button \(String(describing: button), privacy: .public) down=\(down) canPost=\(self.canPost)")
+        if keyboard.isOpen, button != .volumeUp, button != .volumeDown {
+            holds.removeValue(forKey: button)?.cancel()
+            handleKeyboard(button, down)
+            return
+        }
+        if screenMenu.isOpen, [.touchpad, .playPause, .menu, .siri].contains(button) {
+            holds.removeValue(forKey: button)?.cancel()
+            if button == .touchpad { swipe.clickChanged() }
+            if down, button != .siri { screenMenu.handle(button == .menu ? .back : .enter) }
+            return
+        }
+        switch button {
+        case .touchpad where !touchpadOn: break
+        case .touchpad where mode == .trackpad: click(.left, down)
+        case .touchpad:
+            swipe.clickChanged()
+            if down { run(.select) }
+        case .menu:
+            press(button, down, short: { [unowned self] in
+                guard mode == .trackpad else { run(.menu); return }
+                click(.right, true)
+                click(.right, false)
+            }, long: { [unowned self] in openPreviousApp() })
+        case .playPause:
+            press(button, down, short: { [unowned self] in run(.playPause) }, long: { [unowned self] in run(.fullScreen) })
+        case .siri: press(button, down, short: toggleMode, long: { [unowned self] in toggleTouchpad() })
+        case .tv:
+            press(button, down, short: { [unowned self] in
+                output.releaseAll()
+                screenMenu.toggle()
+                if screenMenu.isOpen { swipe = SwipeEngine(step: 4.5) }
+            }, long: { [unowned self] in
+                screenMenu.close()
+                MissionControl.open()
+            })
+        case .volumeUp, .volumeDown:
+            if MissionControl.isOpen {
+                stopRepeat()
+                if down { FullScreen.pressArrow(button == .volumeUp) }   // one Space per press
+            } else {
+                volume(button == .volumeUp ? .volumeUp : .volumeDown, down)
+            }
+        }
+    }
+
+    private func run(_ input: Profile.Input) {
+        let action = profile.action(input)
+        logger.notice("action \(input.rawValue, privacy: .public) -> \(action.text, privacy: .public) for \(self.frontID, privacy: .public)")
+        output.perform(action, app: frontID)
+    }
+
+    /// The short action runs on release, the long one after half a second, without waiting for the release.
+    private func press(_ button: RemoteButton, _ down: Bool, short: () -> Void, long: @escaping () -> Void) {
+        let waiting = holds.removeValue(forKey: button)
+        waiting?.cancel()
+        guard down else {
+            if waiting != nil { short() }
+            return
+        }
+        let hold = DispatchWorkItem { [unowned self] in
+            holds[button] = nil
+            logger.notice("long press \(String(describing: button), privacy: .public)")
+            long()
+        }
+        holds[button] = hold
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: hold)
+    }
+
+    private func openPreviousApp() {
+        for id in recent.dropFirst() {
+            let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first { $0.activationPolicy == .regular }
+            if let url = app?.bundleURL { launch(url); return }
+        }
+        hud.show("Немає попередньої програми", symbol: "arrow.uturn.backward")
+    }
+
+    // MARK: on-screen keyboard
+
+    private func moveKey(_ d: SwipeEngine.Direction) {
+        stopRepeat()
+        switch d {
+        case .up: keyboard.move(dx: 0, dy: -1)
+        case .down: keyboard.move(dx: 0, dy: 1)
+        case .left: keyboard.move(dx: -1, dy: 0)
+        case .right: keyboard.move(dx: 1, dy: 0)
+        }
+    }
+
+    private func handleKeyboard(_ button: RemoteButton, _ down: Bool) {
+        if button == .touchpad { swipe.clickChanged() }
+        guard down else { stopRepeat(); return }
+        switch button {
+        case .touchpad, .playPause:
+            func hold(_ key: String) { startRepeat { [output] in output.perform(Action("key:" + key)!, app: "") } }
+            switch keyboard.press() {
+            case .none: break
+            case let .type(text): output.type(text)
+            case .delete: hold("delete")
+            case .left: hold("left")
+            case .right: hold("right")
+            case .enter:
+                output.perform(Action("key:return")!, app: "")
+                keyboard.close()
+            }
+        case .siri: keyboard.switchLayout()
+        default: keyboard.close()
+        }
+    }
+
+    // MARK: touchpad on and off
+
+    @objc private func toggleTouchpad() {
+        touchpadOn.toggle()
+        output.releaseAll()
+        highlight.hide()
+        resetGestures()
+        logger.notice("touchpad on=\(self.touchpadOn)")
+        hud.show(touchpadOn ? "Тачпад увімкнено" : "Тачпад вимкнено", symbol: touchpadOn ? "hand.point.up.left" : "hand.raised.slash")
+    }
+
+    private var touchpadAtStart: Bool { UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true }
+    @objc private func toggleTouchpadAtStart() { UserDefaults.standard.set(!touchpadAtStart, forKey: "touchpadAtStart") }
+    @objc private func toggleHighlight() { highlight.enabled.toggle() }
+
+    private func resetGestures() {
+        swipe = SwipeEngine()
+        engine.reset()
+    }
+
+    // MARK: modes and profiles
+
+    @objc private func appActivated(_ n: Notification) {
+        activate(n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+    }
+
+    private func activate(_ app: NSRunningApplication?) {
+        guard let id = app?.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return }
+        frontID = id
+        frontSite = app?.bundleURL.flatMap(WebApp.site)
+        recent = [id] + recent.filter { $0 != id }
+        applyProfile()
+    }
+
+    private func applyProfile() {
+        profile = store.profile(for: frontID, site: frontSite)
+        setMode(chosenModes[frontID] ?? profile.mode)
+    }
+
+    private func toggleMode() {
+        let new: Profile.Mode = mode == .trackpad ? .remote : .trackpad
+        chosenModes[frontID] = new
+        setMode(new)
+    }
+
+    private func setMode(_ new: Profile.Mode) {
+        guard new != mode else { return }
+        output.releaseAll()
+        mode = new
+        if !screenMenu.isOpen { resetGestures() }
+        logger.notice("mode \(new.rawValue, privacy: .public), profile \(self.profile.name, privacy: .public)")
+        // Stay quiet when apps are switched without the remote in hand.
+        if Date().timeIntervalSince(lastButton) < 300 {
+            hud.show(new == .trackpad ? "Трекпад" : "Пульт: \(profile.name)",
+                     symbol: new == .trackpad ? "cursorarrow" : "appletvremote.gen1")
+        }
+    }
+
+    private func click(_ button: CGMouseButton, _ down: Bool) {
+        engine.clickChanged()
+        down ? output.press(button) : output.release(button)
+    }
+
+    private func volume(_ key: Action.MediaKey, _ down: Bool) {
+        stopRepeat()
+        guard down else { return }
+        startRepeat { [output] in output.media(key) }
+    }
+
+    private func startRepeat(_ action: @escaping () -> Void) {
+        stopRepeat()
+        action()
+        let t = Timer(fire: Date() + 0.4, interval: 0.1, repeats: true) { _ in action() }
+        RunLoop.main.add(t, forMode: .common)
+        repeatTimer = t
+    }
+
+    private func stopRepeat() { repeatTimer?.invalidate(); repeatTimer = nil }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        if store.reloadIfChanged() { applyProfile() }
+        menu.removeAllItems()
+        func info(_ s: String) { menu.addItem(withTitle: s, action: nil, keyEquivalent: "") }
+        switch buttons.status {
+        case .disconnected: info("Пульт спить: натисніть будь-яку кнопку")
+        case .busy: info("Пульт зайнятий іншою програмою")
+        case .ready: info("Пульт підключено")
+        }
+        if !canPost {
+            menu.addItem(withTitle: "Надати дозвіл на керування Mac…", action: #selector(requestPermission), keyEquivalent: "").target = self
+        }
+        menu.addItem(.separator())
+        info("Профіль: \(profile.name)")
+        for (title, value) in [("Режим: трекпад", Profile.Mode.trackpad), ("Режим: пульт", .remote)] {
+            let i = menu.addItem(withTitle: title, action: #selector(chooseMode), keyEquivalent: "")
+            i.target = self
+            i.representedObject = value.rawValue
+            i.state = mode == value ? .on : .off
+        }
+        if let error = store.error { info("Помилка в profiles.json: \(error)") }
+        menu.addItem(withTitle: "Редагувати профілі…", action: #selector(editProfiles), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        for (title, value) in [("Курсор: повільно", 0.6), ("Курсор: звичайно", 1.0), ("Курсор: швидко", 1.6)] {
+            let i = menu.addItem(withTitle: title, action: #selector(setSpeed), keyEquivalent: "")
+            i.target = self
+            i.representedObject = value
+            i.state = engine.speed == value ? .on : .off
+        }
+        menu.addItem(.separator())
+        for (title, on, action) in [("Тачпад пульта", touchpadOn, #selector(toggleTouchpad)),
+                                    ("Тачпад увімкнено після запуску", touchpadAtStart, #selector(toggleTouchpadAtStart)),
+                                    ("Підсвітка курсора", highlight.enabled, #selector(toggleHighlight))] {
+            let i = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            i.target = self
+            i.state = on ? .on : .off
+        }
+        menu.addItem(.separator())
+        addLoginItem(to: menu)
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Вийти", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+    }
+
+    @objc private func chooseMode(_ sender: NSMenuItem) {
+        guard let new = (sender.representedObject as? String).flatMap(Profile.Mode.init) else { return }
+        chosenModes[frontID] = new
+        setMode(new)
+    }
+
+    @objc private func editProfiles() {
+        do { NSWorkspace.shared.open(try store.fileForEditing()) } catch {
+            logger.error("profiles: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    // MARK: start at login
+
+    /// macOS remembers the path of the copy that registers, so only an installed copy may do it.
+    private var isInstalled: Bool {
+        Bundle.main.bundleURL.deletingLastPathComponent().lastPathComponent == "Applications"
+    }
+
+    private func addLoginItem(to menu: NSMenu) {
+        guard isInstalled else {
+            menu.addItem(withTitle: "Запускати при вході: спершу встановіть програму", action: nil, keyEquivalent: "")
+            return
+        }
+        let status = SMAppService.mainApp.status
+        let title = status == .requiresApproval ? "Запускати при вході: підтвердьте в налаштуваннях…" : "Запускати при вході"
+        let i = menu.addItem(withTitle: title, action: #selector(toggleLoginItem), keyEquivalent: "")
+        i.target = self
+        i.state = status == .enabled ? .on : .off
+    }
+
+    @objc private func toggleLoginItem() {
+        let service = SMAppService.mainApp
+        do {
+            switch service.status {
+            case .enabled: try service.unregister()
+            case .requiresApproval: SMAppService.openSystemSettingsLoginItems()
+            default: try service.register()
+            }
+        } catch {
+            logger.error("login item: \(error.localizedDescription, privacy: .public)")
+            let alert = NSAlert(error: error)
+            NSApp.activate()
+            alert.runModal()
+        }
+        logger.notice("login item status=\(service.status.rawValue)")
+    }
+
+    @objc private func setSpeed(_ sender: NSMenuItem) {
+        engine.speed = sender.representedObject as! Double
+        UserDefaults.standard.set(engine.speed, forKey: "speed")
+    }
+
+    /// macOS drops events silently without permission, so check that the cursor really moves.
+    private func waitForPermission() {
+        output.checkPosting { [weak self] works in
+            guard let self else { return }
+            if works {
+                canPost = true
+                logger.notice("posting works, trusted=\(AXIsProcessTrusted()) post=\(CGPreflightPostEventAccess())")
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.waitForPermission() }
+            }
+        }
+    }
+
+    @objc private func requestPermission() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security")!)
+    }
+}
+
+private extension Profile.Input {
+    init(_ d: SwipeEngine.Direction) {
+        switch d {
+        case .up: self = .up
+        case .down: self = .down
+        case .left: self = .left
+        case .right: self = .right
+        }
+    }
+}
+
+private extension ScreenMenu.Input {
+    init(_ d: SwipeEngine.Direction) {
+        switch d {
+        case .up: self = .up
+        case .down: self = .down
+        case .left: self = .back
+        case .right: self = .enter
+        }
+    }
+}
+
+let app = NSApplication.shared
+let delegate = App()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()
