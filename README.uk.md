@@ -117,3 +117,7 @@ scripts/build.sh Probe && open dist/ARemoteProbe.app
 | `MenuModel` | логіка меню та клавіатури |
 | `ARemote` | програма: вікна, надсилання подій, системні дії |
 | `Probe` | діагностична програма |
+
+## Ліцензія
+
+[MIT](LICENSE)

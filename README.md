@@ -117,3 +117,7 @@ The probe shows raw button and touchpad events and the state of the permissions.
 | `MenuModel` | menu and keyboard logic |
 | `ARemote` | the app: windows, sending events, system actions |
 | `Probe` | the diagnostic app |
+
+## License
+
+[MIT](LICENSE)
