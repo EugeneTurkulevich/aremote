@@ -266,6 +266,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var touchpadAtStart: Bool { UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true }
     @objc private func toggleTouchpadAtStart() { UserDefaults.standard.set(!touchpadAtStart, forKey: "touchpadAtStart") }
+    private func addChoices(_ title: String, to menu: NSMenu, _ options: [(String, Double)], current: Double, action: Selector) {
+        let choices = NSMenu()
+        for (name, value) in options {
+            let i = choices.addItem(withTitle: name, action: action, keyEquivalent: "")
+            i.target = self
+            i.representedObject = value
+            i.state = value == current ? .on : .off
+        }
+        menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = choices
+    }
+
     @objc private func setZoom(_ sender: NSMenuItem) { zoom.level = sender.representedObject as? Double ?? 0 }
     @objc private func toggleCinema() { cinema.enabled.toggle() }
     @objc private func toggleHighlight() { highlight.enabled.toggle() }
@@ -362,12 +373,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let error = store.error { info(tr("Error in profiles.json: %@", error)) }
         menu.addItem(withTitle: tr("Edit profiles…"), action: #selector(editProfiles), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        for (title, value) in [(tr("Cursor: slow"), 0.6), (tr("Cursor: normal"), 1.0), (tr("Cursor: fast"), 1.6)] {
-            let i = menu.addItem(withTitle: title, action: #selector(setSpeed), keyEquivalent: "")
-            i.target = self
-            i.representedObject = value
-            i.state = engine.speed == value ? .on : .off
-        }
+        addChoices(tr("Cursor speed"), to: menu, [(tr("Slow"), 0.6), (tr("Normal"), 1), (tr("Fast"), 1.6)],
+                   current: engine.speed, action: #selector(setSpeed))
+        addChoices(tr("Zoom dialogs and menus"), to: menu, [(tr("Off"), 0)] + ScreenZoom.levels.map { ($0.formatted() + "×", $0) },
+                   current: zoom.level, action: #selector(setZoom))
         menu.addItem(.separator())
         for (title, on, action) in [(tr("Remote touchpad"), touchpadOn, #selector(toggleTouchpad)),
                                     (tr("Touchpad on after launch"), touchpadAtStart, #selector(toggleTouchpadAtStart)),
@@ -377,14 +386,6 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             i.target = self
             i.state = on ? .on : .off
         }
-        let levels = NSMenu()
-        for level in [0] + ScreenZoom.levels {
-            let i = levels.addItem(withTitle: level == 0 ? tr("Off") : level.formatted() + "×", action: #selector(setZoom), keyEquivalent: "")
-            i.target = self
-            i.representedObject = level
-            i.state = zoom.level == level ? .on : .off
-        }
-        menu.addItem(withTitle: tr("Zoom dialogs and menus"), action: nil, keyEquivalent: "").submenu = levels
         menu.addItem(.separator())
         addLoginItem(to: menu)
         menu.addItem(.separator())

@@ -7,10 +7,8 @@
 "Cinema mode for full-screen video" = "Кінорежим для повноекранного відео";
 "Close window" = "Закрити вікно";
 "Close window: %@" = "Закрити вікно: %@";
+"Cursor speed" = "Швидкість курсора";
 "Cursor spotlight" = "Підсвітка курсора";
-"Cursor: fast" = "Курсор: швидко";
-"Cursor: normal" = "Курсор: звичайно";
-"Cursor: slow" = "Курсор: повільно";
 "Default" = "Звичайний";
 "Desktop" = "Робочий стіл";
 "Disks" = "Диски";
@@ -19,6 +17,7 @@
 "Edit profiles…" = "Редагувати профілі…";
 "Empty" = "Порожньо";
 "Error in profiles.json: %@" = "Помилка в profiles.json: %@";
+"Fast" = "Швидко";
 "Files" = "Файли";
 "Home folder" = "Домашня тека";
 "Keyboard" = "Клавіатура";
@@ -34,6 +33,7 @@
 "Next" = "Наступний";
 "No access to the folder" = "Немає доступу до теки";
 "No previous app" = "Немає попередньої програми";
+"Normal" = "Звичайно";
 "Off" = "Вимкнено";
 "Open at login" = "Запускати при вході";
 "Open at login: confirm in System Settings…" = "Запускати при вході: підтвердьте в налаштуваннях…";
@@ -52,6 +52,7 @@
 "Remote touchpad" = "Тачпад пульта";
 "Remote: %@" = "Пульт: %@";
 "Sleep and lock" = "Сон і блокування";
+"Slow" = "Повільно";
 "Sound" = "Звук";
 "space" = "пробіл";
 "The remote is asleep: press any button" = "Пульт спить: натисніть будь-яку кнопку";
