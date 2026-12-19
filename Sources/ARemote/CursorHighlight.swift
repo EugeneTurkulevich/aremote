@@ -52,17 +52,17 @@ final class CursorHighlight {
 
 struct HighlightView: View {
     static let size = 900.0
+
+    /// Light in the middle, darkest at 45% of the radius, nothing at the edge, so the moving square is never visible.
+    private static let stops: [Gradient.Stop] = (0...48).map { i in
+        func blend(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t * t * (3 - 2 * t) }   // no visible edges
+        let r = Double(i) / 48, darkest = 0.45
+        let light = r < darkest ? blend(0.16, -0.32, r / darkest) : blend(-0.32, 0, (r - darkest) / (1 - darkest))
+        return .init(color: light > 0 ? .white.opacity(light) : .black.opacity(-light), location: r)
+    }
+
     var body: some View {
-        // The shade fades out by the edge, so the moving square itself is never visible.
-        RadialGradient(stops: [
-            .init(color: .white.opacity(0.16), location: 0),
-            .init(color: .white.opacity(0.12), location: 0.12),
-            .init(color: .white.opacity(0), location: 0.18),
-            .init(color: .black.opacity(0), location: 0.18),
-            .init(color: .black.opacity(0.34), location: 0.30),
-            .init(color: .black.opacity(0.28), location: 0.55),
-            .init(color: .black.opacity(0), location: 1),
-        ], center: .center, startRadius: 0, endRadius: Self.size / 2)
-        .frame(width: Self.size, height: Self.size)
+        RadialGradient(stops: Self.stops, center: .center, startRadius: 0, endRadius: Self.size / 2)
+            .frame(width: Self.size, height: Self.size)
     }
 }
