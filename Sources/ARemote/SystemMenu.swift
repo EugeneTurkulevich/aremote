@@ -34,6 +34,7 @@ final class SystemMenu {
         let close = activeApp().map { a in [MenuItem(tr("Close window: %@", name(a)), .symbol("xmark.circle"), .run { [unowned self] in closeWindow(a) })] } ?? []
         return items + [
             MenuItem(tr("Sound"), .symbol("speaker.wave.2"), detail: volume, .open(sound)),
+        ] + brightness() + [
             MenuItem(tr("Files"), .symbol("folder"), .open(places)),
             MenuItem("Mission Control", .symbol("rectangle.3.group"), .run(missionControl)),
             MenuItem(tr("Sleep and lock"), .symbol("moon"), .open(power)),
@@ -98,6 +99,13 @@ final class SystemMenu {
             .map { (title: String, symbol: String, key: Action.MediaKey) in
                 MenuItem(title, .symbol(symbol), .update { [unowned self] in perform(.player(key), app) })
             }
+    }
+
+    /// For the display the menu is on. Left out when that one cannot be controlled.
+    private func brightness() -> [MenuItem] {
+        guard let display = activeScreen()?.displayID, let value = Brightness.value(of: display) else { return [] }
+        return [MenuItem(tr("Brightness"), .symbol("sun.max"), detail: "\(Int((value * 100).rounded()))%",
+                         .adjust { Brightness.change(of: display, by: $0) })]
     }
 
     // MARK: sound

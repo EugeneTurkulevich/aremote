@@ -46,5 +46,9 @@ func makeClearPanel(level: NSWindow.Level) -> NSPanel {
     return p
 }
 
+extension NSScreen {
+    var displayID: CGDirectDisplayID? { deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
+}
+
 /// The screen with the cursor.
 func activeScreen() -> NSScreen? { NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main }

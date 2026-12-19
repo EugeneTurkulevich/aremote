@@ -21,7 +21,7 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 | Play/Pause | play or pause the active player | full screen |
 | Volume | volume; switches Spaces in Mission Control, moves through the menu and the app list | repeat |
 
-**On-screen menu:** swipe or use the volume buttons to move, Play or click to select, Menu to go back, TV to close. It has open apps, media, the keyboard, sound output, files, sleep and closing a window.
+**On-screen menu:** swipe or use the volume buttons to move, Play or click to select, Menu to go back, TV to close. On “Brightness”, swipe left or right to change it. The menu has open apps, media, the keyboard, sound output, display brightness, files, sleep and closing a window.
 
 **List of open apps:** swipe left or right or use the volume buttons to move, Play or click to switch, Menu or TV to cancel. It closes by itself after 10 seconds.
 
@@ -95,7 +95,7 @@ For all key names, see `codes` in `Sources/Profiles/Action.swift`.
 
 ## Limitations
 
-- **Private APIs.** The touchpad is read through MultitouchSupport. Switching to full-screen windows and detecting Mission Control rely on macOS internals. A system update may break them.
+- **Private APIs.** The touchpad is read through MultitouchSupport. Display brightness, switching to full-screen windows and detecting Mission Control rely on macOS internals. A system update may break them.
 - **Waking up.** The remote probably cannot wake the Mac.
 - **YouTube and Netflix** are controlled with the sites' own keys: if the cursor is in the search field, Play types a character there.
 - **The remote's microphone and IR transmitter** are not supported.

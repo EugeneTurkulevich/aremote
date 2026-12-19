@@ -459,8 +459,8 @@ private extension ScreenMenu.Input {
         switch d {
         case .up: self = .up
         case .down: self = .down
-        case .left: self = .back
-        case .right: self = .enter
+        case .left: self = .left
+        case .right: self = .right
         }
     }
 }

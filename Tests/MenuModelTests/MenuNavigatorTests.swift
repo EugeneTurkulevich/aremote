@@ -30,6 +30,17 @@ private func leaf(_ t: String) -> MenuItem { MenuItem(t, .symbol("x"), .none) }
     #expect(m.page.items[0].checked)
 }
 
+@Test func adjustChangesOnlyValueItems() {
+    var value = 5
+    var m = MenuNavigator(title: "r") { [leaf("a"), MenuItem("v", .symbol("x"), detail: "\(value)", .adjust { value += $0 })] }
+    let plain = m.adjust(1)
+    #expect(!plain && value == 5)
+    m.move(1)
+    let changed = m.adjust(-1)
+    #expect(changed && value == 4)
+    #expect(m.page.items[1].detail == "4" && m.page.selection == 1)
+}
+
 @Test func lateLoadIsIgnoredAfterLeaving() {
     var m = MenuNavigator(title: "r") { [MenuItem("dir", .symbol("x"), .load { [leaf("f")] })] }
     guard case let .load(id, build) = m.select() else { Issue.record("expected load"); return }

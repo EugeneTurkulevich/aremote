@@ -8,6 +8,7 @@ public struct MenuItem {
         case load(() -> [MenuItem])    // submenu, built in the background: disk access may block
         case run(() -> Void)           // closes the menu, then runs
         case update(() -> Void)        // runs and refreshes the page
+        case adjust((Int) -> Void)     // left and right change a value: -1 or 1
     }
 
     public let title: String, detail: String?, icon: Icon, checked: Bool, effect: Effect
@@ -53,7 +54,7 @@ public struct MenuNavigator {
         guard page.items.indices.contains(page.selection) else { return .stay }
         let item = page.items[page.selection]
         switch item.effect {
-        case .none: return .stay
+        case .none, .adjust: return .stay
         case let .run(action): return .close(action)
         case let .open(build):
             pages.append(Page(title: item.title, items: build(), reload: build))
@@ -66,6 +67,14 @@ public struct MenuNavigator {
             refresh()
             return .stay
         }
+    }
+
+    /// False when the selected item has no value to change: left and right then mean back and select.
+    public mutating func adjust(_ step: Int) -> Bool {
+        guard page.items.indices.contains(page.selection), case let .adjust(change) = page.items[page.selection].effect else { return false }
+        change(step)
+        refresh()
+        return true
     }
 
     /// Ignored when the user has already left the page.

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The on-screen menu window. It never takes focus, so the app behind stays active.
 final class ScreenMenu {
-    enum Input { case up, down, enter, back }
+    enum Input { case up, down, left, right, enter, back }
 
     var build: () -> [MenuItem] = { [] }
     var onClose: () -> Void = {}
@@ -40,9 +40,14 @@ final class ScreenMenu {
 
     func handle(_ input: Input) {
         guard isOpen else { return }
+        if input == .left || input == .right {
+            if nav?.adjust(input == .right ? 1 : -1) == true { show() } else { handle(input == .right ? .enter : .back) }
+            return
+        }
         switch input {
         case .up: nav?.move(-1)
         case .down: nav?.move(1)
+        case .left, .right: break   // handled above
         case .back:
             if nav?.back() != true { close(); return }
         case .enter:
@@ -81,7 +86,7 @@ final class ScreenMenu {
 }
 
 struct MenuView: View {
-    static let rows = 9, rowHeight = 50.0, header = 62.0, footer = 44.0, width = 600.0
+    static let rows = 11, rowHeight = 50.0, header = 62.0, footer = 44.0, width = 600.0
     let nav: MenuNavigator?
 
     static func size(_ nav: MenuNavigator) -> CGSize {
@@ -122,6 +127,7 @@ struct MenuView: View {
             if item.checked { Image(systemName: "checkmark") }
             switch item.effect {
             case .open, .load: Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).opacity(0.5)
+            case .adjust: Image(systemName: "chevron.left.chevron.right").font(.system(size: 14, weight: .semibold)).opacity(0.5)
             default: EmptyView()
             }
         }
