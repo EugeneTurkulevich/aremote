@@ -5,13 +5,19 @@ import Profiles
 final class EventOutput {
     private let source = CGEventSource(stateID: .hidSystemState)
     private let player = PlayerControl()
+    var willMove: (CGPoint) -> Void = { _ in }
+    var knownPosition: () -> CGPoint? = { nil }
+
+    /// On a zoomed screen macOS takes the place of a low-level event for one on the enlarged picture, which still lags
+    /// a little behind a moving cursor. Clicks go one level higher, where ordinary coordinates work as they are.
+    private var clickTap: CGEventTapLocation { knownPosition() == nil ? .cghidEventTap : .cgSessionEventTap }
     private var held: CGMouseButton?
     private var clickCount: Int64 = 1
     private var lastDown = (time: 0.0, point: CGPoint.zero, button: CGMouseButton.left)
     private var scrollRest = CGPoint.zero
     private let naturalScroll = UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true
 
-    var cursor: CGPoint { CGEvent(source: nil)?.location ?? .zero }
+    var cursor: CGPoint { knownPosition() ?? CGEvent(source: nil)?.location ?? .zero }
 
     /// Returns where the cursor goes: reading it back at once may give the old place.
     func move(dx: Double, dy: Double) -> CGPoint {
@@ -22,6 +28,7 @@ final class EventOutput {
         e.setIntegerValueField(.mouseEventDeltaX, value: Int64((to.x - from.x).rounded()))
         e.setIntegerValueField(.mouseEventDeltaY, value: Int64((to.y - from.y).rounded()))
         if held != nil { e.setIntegerValueField(.mouseEventClickState, value: clickCount) }
+        willMove(to)
         e.post(tap: .cghidEventTap)
         return to
     }
@@ -50,8 +57,9 @@ final class EventOutput {
         guard x != 0 || y != 0 else { return }
         scrollRest.x -= x
         scrollRest.y -= y
-        CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2, wheel1: Int32(y), wheel2: Int32(x), wheel3: 0)?
-            .post(tap: .cghidEventTap)
+        let e = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2, wheel1: Int32(y), wheel2: Int32(x), wheel3: 0)
+        if let known = knownPosition() { e?.location = known }
+        e?.post(tap: clickTap)
     }
 
     func press(_ button: CGMouseButton) {
@@ -130,7 +138,7 @@ final class EventOutput {
     private func mouse(_ type: CGEventType, _ button: CGMouseButton, _ p: CGPoint) {
         let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: button)
         e?.setIntegerValueField(.mouseEventClickState, value: clickCount)
-        e?.post(tap: .cghidEventTap)
+        e?.post(tap: clickTap)
     }
 
     /// Keeps the cursor on a display: free movement between screens, a wall at the outer edges.

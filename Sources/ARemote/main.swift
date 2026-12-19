@@ -13,7 +13,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let buttons = ButtonSource(), touch = TouchSource(), output = EventOutput()
     private let store = ProfileStore(), hud = HUD()
     private let screenMenu = ScreenMenu(), systemMenu = SystemMenu()
-    private let keyboard = ScreenKeyboard(), highlight = CursorHighlight(), switcher = AppSwitcher(), cinema = CinemaMode()
+    private let keyboard = ScreenKeyboard(), highlight = CursorHighlight(), switcher = AppSwitcher(), cinema = CinemaMode(), zoom = ScreenZoom()
     private var switchedAt = Date.distantPast   // a choice in the app list; the app becomes active a moment later
     private var menuOpenedAt = Date.distantPast, isDoublePress = false   // TV pressed twice
     private var touchpadOn = UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true
@@ -67,14 +67,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         logger.notice("start trusted=\(trusted) post=\(CGPreflightPostEventAccess()) loginItem=\(SMAppService.mainApp.status.rawValue) language=\(interfaceLanguage, privacy: .public) path=\(Bundle.main.bundlePath, privacy: .public)")
         waitForPermission()
         cinema.start()
+        zoom.isSuspended = { [unowned self] in screenMenu.isOpen || keyboard.isOpen || switcher.isOpen }
+        output.willMove = { [zoom] in zoom.cursorWillMove(to: $0) }
+        output.knownPosition = { [zoom] in zoom.position }
+        zoom.repeatPosition = { [output] in _ = output.move(dx: 0, dy: 0) }
+        zoom.start()
     }
 
-    func applicationWillTerminate(_: Notification) { cinema.stop(); switcher.cancel(); output.releaseAll() }
+    func applicationWillTerminate(_: Notification) { cinema.stop(); zoom.stop(); switcher.cancel(); output.releaseAll() }
 
     private func handle(_ touches: [Touch]) {
         // 3 = touch-down, 4 = touching. Other states are hovering or lifting.
         let contacts = touches.filter { $0.state == 3 || $0.state == 4 }
             .map { PointerEngine.Contact(id: $0.id, x: Double($0.x), y: Double($0.y)) }
+        if !contacts.isEmpty { zoom.remoteUsed() }
         let time = touches.first?.timestamp ?? 0
         let overlay = screenMenu.isOpen || keyboard.isOpen || switcher.isOpen
         guard touchpadOn || overlay else { return }   // the menu and the keyboard cannot do without it
@@ -99,6 +105,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let button = RemoteButton(e) else { return }
         let down = e.value != 0
         lastButton = Date()
+        zoom.remoteUsed()
         logger.notice("button \(String(describing: button), privacy: .public) down=\(down) canPost=\(self.canPost)")
         if switcher.isOpen {
             holds.removeValue(forKey: button)?.cancel()
@@ -259,6 +266,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var touchpadAtStart: Bool { UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true }
     @objc private func toggleTouchpadAtStart() { UserDefaults.standard.set(!touchpadAtStart, forKey: "touchpadAtStart") }
+    @objc private func setZoom(_ sender: NSMenuItem) { zoom.level = sender.representedObject as? Double ?? 0 }
     @objc private func toggleCinema() { cinema.enabled.toggle() }
     @objc private func toggleHighlight() { highlight.enabled.toggle() }
 
@@ -369,6 +377,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             i.target = self
             i.state = on ? .on : .off
         }
+        let levels = NSMenu()
+        for level in [0] + ScreenZoom.levels {
+            let i = levels.addItem(withTitle: level == 0 ? tr("Off") : level.formatted() + "×", action: #selector(setZoom), keyEquivalent: "")
+            i.target = self
+            i.representedObject = level
+            i.state = zoom.level == level ? .on : .off
+        }
+        menu.addItem(withTitle: tr("Zoom dialogs and menus"), action: nil, keyEquivalent: "").submenu = levels
         menu.addItem(.separator())
         addLoginItem(to: menu)
         menu.addItem(.separator())

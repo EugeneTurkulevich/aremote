@@ -33,6 +33,10 @@ The touchpad works in the menu, in the app list and on the keyboard even when it
 
 Off by default; turn it on with “Cinema mode for full-screen video” in the app's menu. While a full-screen video from Apple TV, IINA, Netflix or YouTube (the last two as web apps) is in front, the keyboard backlight goes off and the menu bar is hidden. Both come back when you leave the video. It works without the remote, as long as ARemote is running.
 
+## Zoom for dialogs and menus
+
+Within a minute of using the remote, the screen zooms in by itself on file dialogs in any app and on the menu bar and menus of IINA, Apple TV, QuickTime, Music and Spotify. It follows the cursor and zooms out when the dialog or menu closes. At the desk, without the remote, nothing changes. “Zoom dialogs and menus” in the app's menu sets the level, from 1.25× to 2.5× (1.5× at first), or turns it off.
+
 ## Installation
 
 You need the Command Line Tools (Xcode is not required) and an Apple Development certificate in the Keychain. Set `SIGN_IDENTITY` to use another certificate. The signature has to stay the same, or macOS forgets the permissions after every build.
@@ -99,7 +103,7 @@ For all key names, see `codes` in `Sources/Profiles/Action.swift`.
 
 ## Limitations
 
-- **Private APIs.** The touchpad is read through MultitouchSupport. Display brightness, the keyboard backlight, switching to full-screen windows and detecting Mission Control rely on macOS internals. A system update may break them.
+- **Private APIs.** The touchpad is read through MultitouchSupport. Display brightness, the keyboard backlight, the zoom, switching to full-screen windows and detecting Mission Control rely on macOS internals. A system update may break them.
 - **Waking up.** The remote probably cannot wake the Mac.
 - **YouTube and Netflix** are controlled with the sites' own keys: if the cursor is in the search field, Play types a character there.
 - **The remote's microphone and IR transmitter** are not supported.

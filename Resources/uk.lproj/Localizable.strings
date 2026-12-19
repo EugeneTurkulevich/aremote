@@ -34,6 +34,7 @@
 "Next" = "Наступний";
 "No access to the folder" = "Немає доступу до теки";
 "No previous app" = "Немає попередньої програми";
+"Off" = "Вимкнено";
 "Open at login" = "Запускати при вході";
 "Open at login: confirm in System Settings…" = "Запускати при вході: підтвердьте в налаштуваннях…";
 "Open at login: install the app first" = "Запускати при вході: спершу встановіть програму";
@@ -62,3 +63,4 @@
 "Turn the display off" = "Вимкнути екран";
 "Untitled" = "Без назви";
 "Video" = "Відео";
+"Zoom dialogs and menus" = "Збільшення діалогів і меню";
