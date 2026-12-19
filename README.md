@@ -29,6 +29,10 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 
 The touchpad works in the menu, in the app list and on the keyboard even when it is turned off.
 
+## Cinema mode
+
+Off by default; turn it on with “Cinema mode for full-screen video” in the app's menu. While a full-screen video from Apple TV, IINA, Netflix or YouTube (the last two as web apps) is in front, the keyboard backlight goes off and the menu bar is hidden. Both come back when you leave the video. It works without the remote, as long as ARemote is running.
+
 ## Installation
 
 You need the Command Line Tools (Xcode is not required) and an Apple Development certificate in the Keychain. Set `SIGN_IDENTITY` to use another certificate. The signature has to stay the same, or macOS forgets the permissions after every build.
@@ -95,7 +99,7 @@ For all key names, see `codes` in `Sources/Profiles/Action.swift`.
 
 ## Limitations
 
-- **Private APIs.** The touchpad is read through MultitouchSupport. Display brightness, switching to full-screen windows and detecting Mission Control rely on macOS internals. A system update may break them.
+- **Private APIs.** The touchpad is read through MultitouchSupport. Display brightness, the keyboard backlight, switching to full-screen windows and detecting Mission Control rely on macOS internals. A system update may break them.
 - **Waking up.** The remote probably cannot wake the Mac.
 - **YouTube and Netflix** are controlled with the sites' own keys: if the cursor is in the search field, Play types a character there.
 - **The remote's microphone and IR transmitter** are not supported.

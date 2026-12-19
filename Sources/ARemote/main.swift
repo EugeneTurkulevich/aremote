@@ -13,7 +13,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let buttons = ButtonSource(), touch = TouchSource(), output = EventOutput()
     private let store = ProfileStore(), hud = HUD()
     private let screenMenu = ScreenMenu(), systemMenu = SystemMenu()
-    private let keyboard = ScreenKeyboard(), highlight = CursorHighlight(), switcher = AppSwitcher()
+    private let keyboard = ScreenKeyboard(), highlight = CursorHighlight(), switcher = AppSwitcher(), cinema = CinemaMode()
     private var switchedAt = Date.distantPast   // a choice in the app list; the app becomes active a moment later
     private var menuOpenedAt = Date.distantPast, isDoublePress = false   // TV pressed twice
     private var touchpadOn = UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true
@@ -66,9 +66,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let trusted = AXIsProcessTrusted()
         logger.notice("start trusted=\(trusted) post=\(CGPreflightPostEventAccess()) loginItem=\(SMAppService.mainApp.status.rawValue) language=\(interfaceLanguage, privacy: .public) path=\(Bundle.main.bundlePath, privacy: .public)")
         waitForPermission()
+        cinema.start()
     }
 
-    func applicationWillTerminate(_: Notification) { switcher.cancel(); output.releaseAll() }
+    func applicationWillTerminate(_: Notification) { cinema.stop(); switcher.cancel(); output.releaseAll() }
 
     private func handle(_ touches: [Touch]) {
         // 3 = touch-down, 4 = touching. Other states are hovering or lifting.
@@ -258,6 +259,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var touchpadAtStart: Bool { UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true }
     @objc private func toggleTouchpadAtStart() { UserDefaults.standard.set(!touchpadAtStart, forKey: "touchpadAtStart") }
+    @objc private func toggleCinema() { cinema.enabled.toggle() }
     @objc private func toggleHighlight() { highlight.enabled.toggle() }
 
     private func resetGestures() {
@@ -361,7 +363,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         for (title, on, action) in [(tr("Remote touchpad"), touchpadOn, #selector(toggleTouchpad)),
                                     (tr("Touchpad on after launch"), touchpadAtStart, #selector(toggleTouchpadAtStart)),
-                                    (tr("Cursor spotlight"), highlight.enabled, #selector(toggleHighlight))] {
+                                    (tr("Cursor spotlight"), highlight.enabled, #selector(toggleHighlight)),
+                                    (tr("Cinema mode for full-screen video"), cinema.enabled, #selector(toggleCinema))] {
             let i = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
             i.target = self
             i.state = on ? .on : .off

@@ -34,6 +34,16 @@ enum FullScreen {
 
     static func isVisible(_ w: Window) -> Bool { displays.contains { current($0) == w.space } }
 
+    /// Is the Space in front a full-screen one of this app?
+    static func isShowing(_ pid: pid_t) -> Bool {
+        displays.contains { d in
+            guard let now = current(d) else { return false }
+            return (d["Spaces"] as? [[String: Any]] ?? []).contains {
+                $0["ManagedSpaceID"] as? Int == now && $0["type"] as? Int == 4 && $0["pid"] as? Int == Int(pid)
+            }
+        }
+    }
+
     private static func current(_ display: [String: Any]) -> Int? {
         (display["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? Int
     }
