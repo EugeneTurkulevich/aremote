@@ -13,10 +13,10 @@ final class ScreenMenu {
     private var nav: MenuNavigator?
     private var idle: Timer?
     private let host = NSHostingView(rootView: MenuView(nav: nil))
-    private lazy var panel: NSPanel = {
+    private lazy var holder = PanelHolder { [host] in
         host.sizingOptions = []
         return makeOverlay(host)
-    }()
+    }
 
     func toggle() { isOpen ? close() : open() }
 
@@ -24,6 +24,7 @@ final class ScreenMenu {
         guard !isOpen else { return }
         isOpen = true
         nav = MenuNavigator(title: "ARemote", build)
+        let panel = holder.ready()
         show()
         panel.orderFrontRegardless()
     }
@@ -33,7 +34,7 @@ final class ScreenMenu {
         isOpen = false
         idle?.invalidate()
         nav = nil
-        panel.orderOut(nil)
+        holder.panel.orderOut(nil)
         onClose()
     }
 
@@ -70,7 +71,7 @@ final class ScreenMenu {
         host.rootView = MenuView(nav: nav)
         let size = MenuView.size(nav)
         if let f = activeScreen()?.visibleFrame {
-            panel.setFrame(NSRect(x: f.midX - size.width / 2, y: f.midY - size.height / 2, width: size.width, height: size.height), display: true)
+            holder.panel.setFrame(NSRect(x: f.midX - size.width / 2, y: f.midY - size.height / 2, width: size.width, height: size.height), display: true)
         }
         idle?.invalidate()
         let t = Timer(timeInterval: 45, repeats: false) { [weak self] _ in self?.close() }

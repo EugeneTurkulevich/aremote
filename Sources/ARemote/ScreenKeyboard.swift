@@ -11,7 +11,7 @@ final class ScreenKeyboard {
         ?? (interfaceLanguage == "uk" ? .uk : .en))
     private var idle: Timer?
     private let host: NSHostingView<KeyboardView>
-    private lazy var panel = makeOverlay(host)
+    private lazy var holder = PanelHolder { [host] in makeOverlay(host) }
 
     init() {
         host = NSHostingView(rootView: KeyboardView(model: model))
@@ -22,6 +22,7 @@ final class ScreenKeyboard {
         guard !isOpen else { return }
         isOpen = true
         model = KeyboardModel(layout: model.layout)
+        let panel = holder.ready()
         if let f = activeScreen()?.visibleFrame {
             let s = KeyboardView.size
             panel.setFrame(NSRect(x: f.midX - s.width / 2, y: f.minY + 40, width: s.width, height: s.height), display: true)
@@ -34,7 +35,7 @@ final class ScreenKeyboard {
         guard isOpen else { return }
         isOpen = false
         idle?.invalidate()
-        panel.orderOut(nil)
+        holder.panel.orderOut(nil)
         onClose()
     }
 

@@ -1,5 +1,24 @@
 import AppKit
 
+/// Keeps one floating panel and replaces it when macOS has tied it to another Space. That happens to panels of
+/// a long-running app in spite of .canJoinAllSpaces, and they would then open where nobody is looking.
+final class PanelHolder {
+    private let make: () -> NSPanel
+    private(set) lazy var panel = make()
+
+    init(_ make: @escaping () -> NSPanel) { self.make = make }
+
+    /// Call right before showing the panel.
+    func ready() -> NSPanel {
+        if panel.windowNumber > 0, !panel.isOnActiveSpace {
+            logger.notice("panel \(self.panel.windowNumber) is stuck in another Space, replacing it")
+            panel.orderOut(nil)
+            panel = make()
+        }
+        return panel
+    }
+}
+
 /// A dark floating panel around `content`. It never takes focus or clicks, so the app behind stays active.
 func makeOverlay(_ content: NSView) -> NSPanel {
     let p = makeClearPanel(level: .popUpMenu)
@@ -10,6 +29,7 @@ func makeOverlay(_ content: NSView) -> NSPanel {
     back.wantsLayer = true
     back.layer?.cornerRadius = 22
     back.layer?.masksToBounds = true
+    content.frame = back.bounds   // it may come from a replaced panel with another size
     content.autoresizingMask = [.width, .height]
     back.addSubview(content)
     p.contentView = back

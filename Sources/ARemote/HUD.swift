@@ -5,7 +5,7 @@ final class HUD {
     private let label = NSTextField(labelWithString: "")
     private let icon = NSImageView()
     private var hide: DispatchWorkItem?
-    private lazy var panel: NSPanel = {
+    private lazy var holder = PanelHolder { [label, icon] in
         let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         p.level = .statusBar
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
@@ -31,11 +31,11 @@ final class HUD {
         ])
         p.contentView = back
         return p
-    }()
+    }
 
     func show(_ text: String, symbol: String) {
         hide?.cancel()
-        let p = panel
+        let p = holder.ready()
         label.stringValue = text
         icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         p.setContentSize(p.contentView!.fittingSize)

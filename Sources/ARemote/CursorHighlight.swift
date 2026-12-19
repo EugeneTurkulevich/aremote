@@ -12,18 +12,19 @@ final class CursorHighlight {
 
     private var fade: DispatchWorkItem?
     private var shown = false
-    private lazy var panel: NSPanel = {
+    private let holder = PanelHolder {
         let p = makeClearPanel(level: .screenSaver)
         p.hasShadow = false
         p.contentView = NSHostingView(rootView: HighlightView())
         p.setContentSize(NSSize(width: HighlightView.size, height: HighlightView.size))
         return p
-    }()
+    }
 
     /// `point` is in CGEvent coordinates: origin at the top left of the main screen.
     func show(at point: CGPoint) {
         guard enabled, let main = NSScreen.screens.first else { return }
         let half = HighlightView.size / 2
+        let panel = shown ? holder.panel : holder.ready()
         panel.setFrameOrigin(NSPoint(x: point.x - half, y: main.frame.maxY - point.y - half))
         if !shown {
             shown = true
@@ -42,8 +43,9 @@ final class CursorHighlight {
         fade = nil
         guard shown else { return }
         shown = false
+        let panel = holder.panel
         NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; panel.animator().alphaValue = 0 }) { [weak self] in
-            if let self, !self.shown { self.panel.orderOut(nil) }   // a new touch may have come meanwhile
+            if let self, !self.shown { panel.orderOut(nil) }   // a new touch may have come meanwhile
         }
     }
 }
