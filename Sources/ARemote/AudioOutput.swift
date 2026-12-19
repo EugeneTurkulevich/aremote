@@ -30,6 +30,14 @@ enum AudioOutput {
         read(current, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, Float(0), kAudioDevicePropertyScopeOutput)
     }
 
+    /// One step is a sixteenth, like the volume keys. Turning it up also ends the mute.
+    static func changeVolume(by steps: Int) {
+        guard let now = volume else { return }
+        if steps > 0, muted == true { setMuted(false) }
+        let target = min(1, max(0, ((now * 16).rounded() + Float(steps)) / 16))
+        write(current, kAudioHardwareServiceDeviceProperty_VirtualMainVolume, target, kAudioDevicePropertyScopeOutput)
+    }
+
     static var muted: Bool? {
         read(current, kAudioDevicePropertyMute, UInt32(0), kAudioDevicePropertyScopeOutput).map { $0 != 0 }
     }

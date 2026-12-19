@@ -33,7 +33,8 @@ final class SystemMenu {
         // Last, so that one swipe up from the top reaches it.
         let close = activeApp().map { a in [MenuItem(tr("Close window: %@", name(a)), .symbol("xmark.circle"), .run { [unowned self] in closeWindow(a) })] } ?? []
         return items + [
-            MenuItem(tr("Sound"), .symbol("speaker.wave.2"), detail: volume, .open(sound)),
+            MenuItem(tr("Sound"), .symbol("speaker.wave.2"), detail: volume,
+                     adjust: volume == nil ? nil : AudioOutput.changeVolume, .open(sound)),
         ] + brightness() + [
             MenuItem(tr("Files"), .symbol("folder"), .open(places)),
             MenuItem("Mission Control", .symbol("rectangle.3.group"), .run(missionControl)),
@@ -105,7 +106,7 @@ final class SystemMenu {
     private func brightness() -> [MenuItem] {
         guard let display = activeScreen()?.displayID, let value = Brightness.value(of: display) else { return [] }
         return [MenuItem(tr("Brightness"), .symbol("sun.max"), detail: "\(Int((value * 100).rounded()))%",
-                         .adjust { Brightness.change(of: display, by: $0) })]
+                         adjust: { Brightness.change(of: display, by: $0) }, .none)]
     }
 
     // MARK: sound

@@ -32,13 +32,15 @@ private func leaf(_ t: String) -> MenuItem { MenuItem(t, .symbol("x"), .none) }
 
 @Test func adjustChangesOnlyValueItems() {
     var value = 5
-    var m = MenuNavigator(title: "r") { [leaf("a"), MenuItem("v", .symbol("x"), detail: "\(value)", .adjust { value += $0 })] }
+    var m = MenuNavigator(title: "r") { [leaf("a"), MenuItem("v", .symbol("x"), detail: "\(value)", adjust: { value += $0 }, .open { [leaf("z")] })] }
     let plain = m.adjust(1)
     #expect(!plain && value == 5)
     m.move(1)
     let changed = m.adjust(-1)
     #expect(changed && value == 4)
     #expect(m.page.items[1].detail == "4" && m.page.selection == 1)
+    _ = m.select()   // such an item may still open a page
+    #expect(m.page.title == "v")
 }
 
 @Test func lateLoadIsIgnoredAfterLeaving() {

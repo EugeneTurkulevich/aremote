@@ -125,9 +125,9 @@ struct MenuView: View {
             Spacer(minLength: 8)
             if let detail = item.detail { Text(detail).font(.system(size: 15)).lineLimit(1).opacity(0.7) }
             if item.checked { Image(systemName: "checkmark") }
+            if item.adjust != nil { Image(systemName: "chevron.left.chevron.right").font(.system(size: 14, weight: .semibold)).opacity(0.5) }
             switch item.effect {
             case .open, .load: Image(systemName: "chevron.right").font(.system(size: 14, weight: .semibold)).opacity(0.5)
-            case .adjust: Image(systemName: "chevron.left.chevron.right").font(.system(size: 14, weight: .semibold)).opacity(0.5)
             default: EmptyView()
             }
         }
