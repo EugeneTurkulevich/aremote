@@ -16,7 +16,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let keyboard = ScreenKeyboard(), highlight = CursorHighlight(), switcher = AppSwitcher(), cinema = CinemaMode(), zoom = ScreenZoom(), display = DisplaySleep()
     private var switchedAt = Date.distantPast   // a choice in the app list; the app becomes active a moment later
     private var menuOpenedAt = Date.distantPast, isDoublePress = false   // TV pressed twice
-    private var touchpadOn = UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true
+    private var siriPressed: DispatchWorkItem?   // Siri released once, waiting for a second press
+    private var touchpadOn = (UserDefaults.standard.object(forKey: "touchpadOn") ?? UserDefaults.standard.object(forKey: "touchpadAtStart")) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(touchpadOn, forKey: "touchpadOn") }
+    }
     private var holds: [RemoteButton: DispatchWorkItem] = [:]   // buttons that are down, waiting for a long press
     private var reportedUpdate: [String] = []
     private var recent: [String] = []   // bundle IDs, the active app first
@@ -71,6 +74,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         systemMenu.turnDisplayOff = { [display] in display.turnOff() }
         cinema.start()
         zoom.isSuspended = { [unowned self] in screenMenu.isOpen || keyboard.isOpen || switcher.isOpen }
+        zoom.isTrackpad = { [unowned self] in mode == .trackpad && touchpadOn }
+        UserDefaults.standard.set(touchpadOn, forKey: "touchpadOn")
+        UserDefaults.standard.removeObject(forKey: "touchpadAtStart")   // replaced by the last state
         output.willMove = { [zoom] in zoom.cursorWillMove(to: $0) }
         output.knownPosition = { [zoom] in zoom.position }
         zoom.repeatPosition = { [output] in _ = output.move(dx: 0, dy: 0) }
@@ -166,7 +172,22 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             })
         case .playPause:
             press(button, down, short: { [unowned self] in run(.playPause) }, long: { [unowned self] in run(.fullScreen) })
-        case .siri: press(button, down, short: toggleMode, long: { [unowned self] in toggleTouchpad() })
+        case .siri:
+            // A quick second press enlarges everything instead; the mode waits that long to change.
+            press(button, down, short: { [unowned self] in
+                if let first = siriPressed {
+                    first.cancel()
+                    siriPressed = nil
+                    toggleZoomEverything()
+                    return
+                }
+                let change = DispatchWorkItem { [unowned self] in
+                    siriPressed = nil
+                    toggleMode()
+                }
+                siriPressed = change
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: change)
+            }, long: { [unowned self] in toggleTouchpad() })
         case .tv:
             // The menu opens at once; a quick second press hides it again and goes to the previous app.
             if down { isDoublePress = Date().timeIntervalSince(menuOpenedAt) < 0.4 }
@@ -272,8 +293,6 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hud.show(touchpadOn ? tr("Touchpad on") : tr("Touchpad off"), symbol: touchpadOn ? "hand.point.up.left" : "hand.raised.slash")
     }
 
-    private var touchpadAtStart: Bool { UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true }
-    @objc private func toggleTouchpadAtStart() { UserDefaults.standard.set(!touchpadAtStart, forKey: "touchpadAtStart") }
     private func addChoices(_ title: String, to menu: NSMenu, _ options: [(String, Double)], current: Double, action: Selector) {
         let choices = NSMenu()
         for (name, value) in options {
@@ -286,6 +305,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func setZoom(_ sender: NSMenuItem) { zoom.level = sender.representedObject as? Double ?? 0 }
+
+    @objc private func toggleZoomEverything() {
+        zoom.everything.toggle()
+        if zoom.everything, zoom.level == 0 { zoom.level = 1.5 }   // turned off in the menu: asking for it again turns it on
+        logger.notice("zoom everything=\(self.zoom.everything)")
+        hud.show(zoom.everything ? tr("Zoom: everything") : tr("Zoom: dialogs and menus"),
+                 symbol: zoom.everything ? "plus.magnifyingglass" : "minus.magnifyingglass")
+    }
+
     @objc private func toggleCinema() { cinema.enabled.toggle() }
     @objc private func toggleHighlight() { highlight.enabled.toggle() }
 
@@ -391,7 +419,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                    current: zoom.level, action: #selector(setZoom))
         menu.addItem(.separator())
         for (title, on, action) in [(tr("Remote touchpad"), touchpadOn, #selector(toggleTouchpad)),
-                                    (tr("Touchpad on after launch"), touchpadAtStart, #selector(toggleTouchpadAtStart)),
+                                    (tr("Zoom everything in trackpad mode"), zoom.everything, #selector(toggleZoomEverything)),
                                     (tr("Cursor spotlight"), highlight.enabled, #selector(toggleHighlight)),
                                     (tr("Cinema mode for full-screen video"), cinema.enabled, #selector(toggleCinema))] {
             let i = menu.addItem(withTitle: title, action: action, keyEquivalent: "")

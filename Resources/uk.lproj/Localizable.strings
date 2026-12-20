@@ -60,10 +60,12 @@
 "The remote is connected" = "Пульт підключено";
 "the remote wakes it" = "будить пульт";
 "Touchpad off" = "Тачпад вимкнено";
-"Touchpad on after launch" = "Тачпад увімкнено після запуску";
 "Touchpad on" = "Тачпад увімкнено";
 "Trackpad" = "Трекпад";
 "Turn the display off" = "Вимкнути екран";
 "Untitled" = "Без назви";
 "Video" = "Відео";
 "Zoom dialogs and menus" = "Збільшення діалогів і меню";
+"Zoom everything in trackpad mode" = "Збільшувати все в режимі трекпада";
+"Zoom: dialogs and menus" = "Збільшення: діалоги й меню";
+"Zoom: everything" = "Збільшення: усе";

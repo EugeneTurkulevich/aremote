@@ -2,11 +2,19 @@ import AppKit
 import ApplicationServices
 import PointerEngine
 
-/// Enlarges file dialogs and the menus of video and music players, which are too small to read from a sofa.
+/// Enlarges file dialogs and menus, which are too small to read from a sofa, or the whole screen when asked.
 /// Only while the remote is in use: at the desk nothing changes.
 final class ScreenZoom {
-    private static let players: Set = ["com.colliderli.iina", "com.apple.TV", "com.apple.QuickTimePlayerX", "com.apple.Music", "com.spotify.client"]
     private static let leftOn = "zoomLeftOn"
+    private static let everythingHold: TimeInterval = 15
+
+    /// True while the remote moves the cursor; the whole screen is enlarged only then.
+    var isTrackpad: () -> Bool = { true }
+
+    /// Enlarge everything, not only dialogs and menus.
+    var everything = UserDefaults.standard.bool(forKey: "zoomEverything") {
+        didSet { UserDefaults.standard.set(everything, forKey: "zoomEverything") }
+    }
 
     /// Posts the cursor again at the place where it already is.
     var repeatPosition: () -> Void = {}
@@ -153,8 +161,10 @@ final class ScreenZoom {
     // MARK: what to enlarge
 
     private func hasTarget() -> Bool {
+        // Left alone for a while: let go, a video may be playing.
+        if everything, isTrackpad(), Date().timeIntervalSince(lastUse) < Self.everythingHold { return true }
         guard let app = NSWorkspace.shared.frontmostApplication else { return false }
-        if Self.players.contains(app.bundleIdentifier ?? ""), Self.hasOpenMenu(app.processIdentifier) || isOnMenuBar() { return true }
+        if Self.hasOpenMenu(app.processIdentifier) || isOnMenuBar() { return true }
         return Self.hasFileDialog(app.processIdentifier)
     }
 
