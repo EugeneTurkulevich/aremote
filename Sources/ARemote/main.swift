@@ -16,6 +16,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let keyboard = ScreenKeyboard(), highlight = CursorHighlight(), switcher = AppSwitcher(), cinema = CinemaMode(), zoom = ScreenZoom(), display = DisplaySleep()
     private var switchedAt = Date.distantPast   // a choice in the app list; the app becomes active a moment later
     private var menuOpenedAt = Date.distantPast, isDoublePress = false   // TV pressed twice
+    /// In remote mode, swipes left and right (seeking in players) begin only at the top of the touchpad,
+    /// so a thumb resting on it to press does not move the video.
+    private static let seekEdge = 0.75
     private var siriPressed: DispatchWorkItem?   // Siri released once, waiting for a second press
     private var touchpadOn = (UserDefaults.standard.object(forKey: "touchpadOn") ?? UserDefaults.standard.object(forKey: "touchpadAtStart")) as? Bool ?? true {
         didSet { UserDefaults.standard.set(touchpadOn, forKey: "touchpadOn") }
@@ -99,6 +102,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if screenMenu.isOpen { screenMenu.handle(ScreenMenu.Input(direction)) }
             else if keyboard.isOpen { moveKey(direction) }
             else if switcher.isOpen { if direction == .left || direction == .right { switcher.move(forward: direction == .right) } }
+            else if direction == .left || direction == .right, (swipe.startY ?? 0) < Self.seekEdge { return }
             else { run(Profile.Input(direction)) }
             return
         }

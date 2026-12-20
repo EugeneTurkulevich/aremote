@@ -27,6 +27,8 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 
 **On-screen keyboard:** Play or click types, Siri changes the language (Ukrainian / English), Menu or TV closes it.
 
+In remote mode, swipes left and right (seeking in a player) count only when they start at the top quarter of the touchpad, so a thumb resting on it to press does not move the video.
+
 The touchpad works in the menu, in the app list and on the keyboard even when it is turned off. Whether it is on is kept after a restart.
 
 ## Cinema mode

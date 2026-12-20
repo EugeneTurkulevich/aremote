@@ -9,6 +9,9 @@ public struct SwipeEngine {
     private var travel = (x: 0.0, y: 0.0)
     private var horizontal: Bool?
 
+    /// Where the finger touched down, 0 at the bottom of the touchpad, 1 at the top.
+    public private(set) var startY: Double?
+
     public init(step: Double = 7) { self.step = step }
 
     /// A press is not a swipe: drop the travel collected so far.
@@ -16,6 +19,7 @@ public struct SwipeEngine {
 
     public mutating func frame(_ contacts: [PointerEngine.Contact], time: Double) -> Direction? {
         defer { last = contacts.count == 1 ? contacts[0] : nil; lastTime = time }
+        if contacts.count != 1 { startY = nil } else if last?.id != contacts[0].id { startY = contacts[0].y }
         guard contacts.count == 1, let last, last.id == contacts[0].id,
               time > lastTime, time - lastTime < PointerEngine.maxGap else {
             travel = (0, 0)
