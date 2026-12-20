@@ -7,6 +7,8 @@ final class ScreenMenu {
     enum Input { case up, down, left, right, enter, back }
 
     var build: () -> [MenuItem] = { [] }
+    /// What the buttons do, drawn beside the menu when the screen has room.
+    var help: () -> RemoteHelp? = { nil }
     var onClose: () -> Void = {}
     private(set) var isOpen = false
 
@@ -17,6 +19,11 @@ final class ScreenMenu {
         host.sizingOptions = []
         return makeOverlay(host)
     }
+    private let helpHost = NSHostingView(rootView: AnyView(EmptyView()))
+    private lazy var helpHolder = PanelHolder { [helpHost] in
+        helpHost.sizingOptions = []
+        return makeOverlay(helpHost)
+    }
 
     func toggle() { isOpen ? close() : open() }
 
@@ -25,6 +32,7 @@ final class ScreenMenu {
         isOpen = true
         nav = MenuNavigator(title: "ARemote", build)
         let panel = holder.ready()
+        _ = helpHolder.ready()
         show()
         panel.orderFrontRegardless()
     }
@@ -35,6 +43,7 @@ final class ScreenMenu {
         idle?.invalidate()
         nav = nil
         holder.panel.orderOut(nil)
+        helpHolder.panel.orderOut(nil)
         onClose()
     }
 
@@ -76,7 +85,20 @@ final class ScreenMenu {
         host.rootView = MenuView(nav: nav)
         let size = MenuView.size(nav)
         if let f = activeScreen()?.visibleFrame {
-            holder.panel.setFrame(NSRect(x: f.midX - size.width / 2, y: f.midY - size.height / 2, width: size.width, height: size.height), display: true)
+            // With the picture the menu moves to the left, and the picture takes the rest of the width.
+            let margin = 40.0, gap = 24.0
+            let helpWidth = f.width - 2 * margin - gap - size.width
+            let help = helpWidth >= 760 ? help() : nil   // narrower, the labels no longer fit beside the picture
+            let x = help == nil ? f.midX - size.width / 2 : f.minX + margin
+            holder.panel.setFrame(NSRect(x: x, y: f.midY - size.height / 2, width: size.width, height: size.height), display: true)
+            if let help {
+                let height = min(f.height - 2 * margin, 900)
+                helpHost.rootView = AnyView(RemoteHelpView(help: help, seekEdge: App.seekEdge))
+                helpHolder.panel.setFrame(NSRect(x: x + size.width + gap, y: f.midY - height / 2, width: helpWidth, height: height), display: true)
+                helpHolder.panel.orderFrontRegardless()
+            } else {
+                helpHolder.panel.orderOut(nil)
+            }
         }
         idle?.invalidate()
         let t = Timer(timeInterval: 45, repeats: false) { [weak self] _ in self?.close() }

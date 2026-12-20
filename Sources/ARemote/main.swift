@@ -18,7 +18,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var menuOpenedAt = Date.distantPast, isDoublePress = false   // TV pressed twice
     /// In remote mode, swipes left and right (seeking in players) begin only at the top of the touchpad,
     /// so a thumb resting on it to press does not move the video.
-    private static let seekEdge = 0.75
+    static let seekEdge = 0.75
     private var siriPressed: DispatchWorkItem?   // Siri released once, waiting for a second press
     private var touchpadOn = (UserDefaults.standard.object(forKey: "touchpadOn") ?? UserDefaults.standard.object(forKey: "touchpadAtStart")) as? Bool ?? true {
         didSet { UserDefaults.standard.set(touchpadOn, forKey: "touchpadOn") }
@@ -61,6 +61,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         systemMenu.notify = { [hud] in hud.show($0, symbol: "macwindow") }
         systemMenu.recentApps = { [unowned self] in recent }
         screenMenu.build = { [systemMenu] in systemMenu.root() }
+        screenMenu.help = { [unowned self] in
+            RemoteHelp(profile: profile, mode: mode, touchpadOn: touchpadOn, zoomEverything: zoom.everything)
+        }
         screenMenu.onClose = { [unowned self] in stopRepeat(); resetGestures() }
         buttons.setSeize(true)
         buttons.start()
@@ -527,6 +530,12 @@ private extension ScreenMenu.Input {
         case .right: self = .right
         }
     }
+}
+
+// Before anything takes the remote: a second copy only draws and quits.
+if let path = UserDefaults.standard.string(forKey: "renderHelp") {
+    MainActor.assumeIsolated { renderHelp(to: path) }
+    exit(0)
 }
 
 let app = NSApplication.shared

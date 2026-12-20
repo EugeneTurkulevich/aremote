@@ -21,7 +21,7 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 | Play/Pause | play or pause the active player | full screen |
 | Volume | volume; switches Spaces in Mission Control, moves through the menu and the app list | repeat |
 
-**On-screen menu:** swipe or use the volume buttons to move, Play or click to select, Menu to go back, TV to close. On “Sound” and “Brightness”, swipe left or right to change the value. The menu has open apps, media, the keyboard, sound output, display brightness, files, sleep and closing a window.
+**On-screen menu:** swipe or use the volume buttons to move, Play or click to select, Menu to go back, TV to close. On “Sound” and “Brightness”, swipe left or right to change the value. The menu has open apps, media, the keyboard, sound output, display brightness, files, sleep and closing a window. When the screen is wide enough, the menu moves to the left and a picture of the remote takes the rest of the width: beside each button it says what the button does in both modes, for a press, a double press and a long press, with the active app's profile.
 
 **List of open apps:** swipe left or right or use the volume buttons to move, Play or click to switch, Menu or TV to cancel. It closes by itself after 10 seconds.
 
