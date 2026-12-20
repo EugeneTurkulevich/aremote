@@ -13,7 +13,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let buttons = ButtonSource(), touch = TouchSource(), output = EventOutput()
     private let store = ProfileStore(), hud = HUD()
     private let screenMenu = ScreenMenu(), systemMenu = SystemMenu()
-    private let keyboard = ScreenKeyboard(), highlight = CursorHighlight(), switcher = AppSwitcher(), cinema = CinemaMode(), zoom = ScreenZoom()
+    private let keyboard = ScreenKeyboard(), highlight = CursorHighlight(), switcher = AppSwitcher(), cinema = CinemaMode(), zoom = ScreenZoom(), display = DisplaySleep()
     private var switchedAt = Date.distantPast   // a choice in the app list; the app becomes active a moment later
     private var menuOpenedAt = Date.distantPast, isDoublePress = false   // TV pressed twice
     private var touchpadOn = UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true
@@ -66,6 +66,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let trusted = AXIsProcessTrusted()
         logger.notice("start trusted=\(trusted) post=\(CGPreflightPostEventAccess()) loginItem=\(SMAppService.mainApp.status.rawValue) language=\(interfaceLanguage, privacy: .public) path=\(Bundle.main.bundlePath, privacy: .public)")
         waitForPermission()
+        display.start()
+        systemMenu.turnDisplayOff = { [display] in display.turnOff() }
         cinema.start()
         zoom.isSuspended = { [unowned self] in screenMenu.isOpen || keyboard.isOpen || switcher.isOpen }
         output.willMove = { [zoom] in zoom.cursorWillMove(to: $0) }
@@ -77,6 +79,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_: Notification) { cinema.stop(); zoom.stop(); switcher.cancel(); output.releaseAll() }
 
     private func handle(_ touches: [Touch]) {
+        guard !display.isAsleep else { return }   // a light touch should not wake the display
         // 3 = touch-down, 4 = touching. Other states are hovering or lifting.
         let contacts = touches.filter { $0.state == 3 || $0.state == 4 }
             .map { PointerEngine.Contact(id: $0.id, x: Double($0.x), y: Double($0.y)) }
@@ -104,6 +107,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func handle(_ e: ButtonEvent) {
         guard let button = RemoteButton(e) else { return }
         let down = e.value != 0
+        if display.isAsleep {
+            if down { display.wake() }   // this press only wakes: nobody sees yet what it would do
+            return
+        }
         lastButton = Date()
         zoom.remoteUsed()
         logger.notice("button \(String(describing: button), privacy: .public) down=\(down) canPost=\(self.canPost)")

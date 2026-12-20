@@ -8,6 +8,7 @@ final class SystemMenu {
     var missionControl: () -> Void = {}
     var keyboard: () -> Void = {}
     var notify: (String) -> Void = { _ in }
+    var turnDisplayOff: () -> Void = {}
     var recentApps: () -> [String] = { [] }               // bundle IDs, the active app first
 
     private var webApps: [String: URL] = [:]              // site -> app
@@ -142,15 +143,15 @@ final class SystemMenu {
 
     private func power() -> [MenuItem] {
         // The pause lets the button release arrive first: it could wake the display again.
-        func pmset(_ command: String) -> () -> Void {
-            { DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/pmset"), arguments: [command])
-            } }
+        func later(_ action: @escaping () -> Void) -> () -> Void {
+            { DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: action) }
         }
         return [
-            MenuItem(tr("Turn the display off"), .symbol("display"), .run(pmset("displaysleepnow"))),
+            MenuItem(tr("Turn the display off"), .symbol("display"), detail: tr("the remote wakes it"), .run(later(turnDisplayOff))),
             MenuItem(tr("Lock"), .symbol("lock"), .run { [unowned self] in perform(Action("key:ctrl+cmd+q")!, "") }),
-            MenuItem(tr("Put the Mac to sleep"), .symbol("moon.zzz"), .run(pmset("sleepnow"))),
+            MenuItem(tr("Put the Mac to sleep"), .symbol("moon.zzz"), detail: tr("the keyboard wakes it"), .run(later {
+                _ = try? Process.run(URL(fileURLWithPath: "/usr/bin/pmset"), arguments: ["sleepnow"])
+            })),
         ]
     }
 }

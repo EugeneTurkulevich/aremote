@@ -104,7 +104,7 @@ For all key names, see `codes` in `Sources/Profiles/Action.swift`.
 ## Limitations
 
 - **Private APIs.** The touchpad is read through MultitouchSupport. Display brightness, the keyboard backlight, the zoom, switching to full-screen windows and detecting Mission Control rely on macOS internals. A system update may break them.
-- **Waking up.** The remote probably cannot wake the Mac.
+- **Waking up.** Any button turns a dark display back on, but the remote cannot wake a Mac that is really asleep. For that reason “Turn the display off” in the on-screen menu keeps the Mac itself awake while it is on power. If macOS asks for a password after that, you need the keyboard or Touch ID.
 - **YouTube and Netflix** are controlled with the sites' own keys: if the cursor is in the search field, Play types a character there.
 - **The remote's microphone and IR transmitter** are not supported.
 

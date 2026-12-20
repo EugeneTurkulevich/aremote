@@ -55,8 +55,10 @@
 "Slow" = "Повільно";
 "Sound" = "Звук";
 "space" = "пробіл";
+"the keyboard wakes it" = "будить клавіатура";
 "The remote is asleep: press any button" = "Пульт спить: натисніть будь-яку кнопку";
 "The remote is connected" = "Пульт підключено";
+"the remote wakes it" = "будить пульт";
 "Touchpad off" = "Тачпад вимкнено";
 "Touchpad on after launch" = "Тачпад увімкнено після запуску";
 "Touchpad on" = "Тачпад увімкнено";
