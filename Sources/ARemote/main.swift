@@ -18,6 +18,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var menuOpenedAt = Date.distantPast, isDoublePress = false   // TV pressed twice
     private var touchpadOn = UserDefaults.standard.object(forKey: "touchpadAtStart") as? Bool ?? true
     private var holds: [RemoteButton: DispatchWorkItem] = [:]   // buttons that are down, waiting for a long press
+    private var reportedUpdate: [String] = []
     private var recent: [String] = []   // bundle IDs, the active app first
     private var engine = PointerEngine(), swipe = SwipeEngine()
     private var mode = Profile.Mode.trackpad
@@ -314,6 +315,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func applyProfile() {
         profile = store.profile(for: frontID, site: frontSite)
+        if !store.updated.isEmpty, store.updated != reportedUpdate {
+            reportedUpdate = store.updated
+            logger.notice("profiles brought up to date: \(self.reportedUpdate, privacy: .public)")
+        }
         setMode(chosenModes[frontID] ?? profile.mode)
     }
 

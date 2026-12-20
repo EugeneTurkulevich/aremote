@@ -87,6 +87,7 @@ It takes priority over the built-in profiles, which still cover the apps it does
 ]
 ```
 
+- **`version`**: only in copies of built-in profiles. When ARemote brings a newer built-in profile, the copy is updated, but everything you have changed stays yours. The file as it was before goes to `profiles.previous.json`. Remove `version` from a changed profile and it will never be updated.
 - **`apps`**: a bundle ID, or `site:address` for Safari and Chrome web apps.
 - **`mode`**: `trackpad` or `remote`.
 - **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`. Anything missing comes from the default profile.

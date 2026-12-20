@@ -3,6 +3,8 @@ public struct Profile: Codable {
     public enum Input: String, CaseIterable { case up, down, left, right, select, menu, playPause, fullScreen }
 
     public let name: String                // built-in names are also translation keys
+    /// Set for built-in profiles and their copies in the user's file. Raise it with every change of a built-in one.
+    public let version: Int?
     public let apps: [String]              // bundle IDs, or "site:netflix.com" for web apps
     public let mode: Mode                  // chosen when the app comes to the front
     public let actions: [String: Action]   // Input name -> action; anything missing uses the fallback
@@ -11,11 +13,22 @@ public struct Profile: Codable {
         actions[input.rawValue] ?? Self.fallback.actions[input.rawValue] ?? .none
     }
 
-    private init(_ name: String, _ apps: [String], _ mode: Mode, _ actions: [Input: String]) {
+    init(name: String, version: Int?, apps: [String], mode: Mode, actions: [String: Action]) {
         self.name = name
+        self.version = version
         self.apps = apps
         self.mode = mode
-        self.actions = Dictionary(uniqueKeysWithValues: actions.map { ($0.rawValue, Action($1)!) })
+        self.actions = actions
+    }
+
+    private init(_ name: String, v version: Int? = nil, _ apps: [String], _ mode: Mode, _ actions: [Input: String]) {
+        self.init(name: name, version: version, apps: apps, mode: mode,
+                  actions: Dictionary(uniqueKeysWithValues: actions.map { ($0.rawValue, Action($1)!) }))
+    }
+
+    /// Versions are not compared.
+    func hasSameContent(as other: Profile) -> Bool {
+        name == other.name && Set(apps) == Set(other.apps) && mode == other.mode && actions == other.actions
     }
 
     public static let fallback = Profile("Default", [], .trackpad, [
@@ -25,20 +38,20 @@ public struct Profile: Codable {
     ])
 
     public static let builtIn = [
-        Profile("Video", ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"], .remote,
+        Profile("Video", v: 1, ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"], .remote,
                 [.select: "key:space", .playPause: "key:space"]),
-        Profile("Music", ["com.apple.Music", "com.spotify.client"], .remote,
+        Profile("Music", v: 1, ["com.apple.Music", "com.spotify.client"], .remote,
                 [.left: "player:previous", .right: "player:next", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "player:playPause", .playPause: "player:playPause"]),
         // Web apps. They cannot be scripted, so use the sites' own shortcuts.
-        Profile("YouTube", ["site:youtube.com"], .trackpad,
+        Profile("YouTube", v: 1, ["site:youtube.com"], .trackpad,
                 [.select: "key:k", .playPause: "key:k", .fullScreen: "key:f"]),
-        Profile("Netflix", ["site:netflix.com"], .trackpad,
+        Profile("Netflix", v: 1, ["site:netflix.com"], .trackpad,
                 [.select: "key:space", .playPause: "key:space", .fullScreen: "key:f"]),
-        Profile("YouTube Music", ["site:music.youtube.com"], .trackpad,
+        Profile("YouTube Music", v: 1, ["site:music.youtube.com"], .trackpad,
                 [.left: "key:k", .right: "key:j", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "key:space", .playPause: "key:space"]),
-        Profile("Presentation", ["com.apple.iWork.Keynote", "com.apple.Keynote"], .remote,
+        Profile("Presentation", v: 1, ["com.apple.iWork.Keynote", "com.apple.Keynote"], .remote,
                 [.select: "key:right", .playPause: "key:alt+cmd+p"]),
     ]
 }

@@ -4,6 +4,7 @@ import Foundation
 public final class ProfileStore {
     public private(set) var profiles = Profile.builtIn
     public private(set) var error: String?
+    public private(set) var updated: [String] = []   // profiles changed by the last load because a newer built-in one exists
     private let url: URL
     private var loaded: Date?
 
@@ -32,7 +33,7 @@ public final class ProfileStore {
                 error = "unknown input \"\(bad)\""
                 return false
             }
-            profiles = new
+            profiles = try update(new)
             return true
         } catch let DecodingError.dataCorrupted(c) { error = c.debugDescription
         } catch let DecodingError.keyNotFound(key, _) { error = "missing \"\(key.stringValue)\""
@@ -40,13 +41,32 @@ public final class ProfileStore {
         return false
     }
 
+    private var baseURL: URL { url.deletingLastPathComponent().appendingPathComponent("profiles.base.json") }
+
+    private func update(_ user: [Profile]) throws -> [Profile] {
+        let base = (try? JSONDecoder().decode([Profile].self, from: Data(contentsOf: baseURL))) ?? []
+        let result = ProfileUpdate.merge(user: user, base: base, builtIn: Profile.builtIn)
+        updated = result.updated
+        guard !updated.isEmpty else { return user }
+        try Data(contentsOf: url).write(to: url.deletingLastPathComponent().appendingPathComponent("profiles.previous.json"), options: .atomic)
+        try write(result.user, to: url)
+        try write(result.base, to: baseURL)
+        loaded = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+        return result.user
+    }
+
+    private func write(_ profiles: [Profile], to file: URL) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        try encoder.encode(profiles).write(to: file, options: .atomic)
+    }
+
     /// Creates the file from the built-in profiles on first use; never overwrites it.
     public func fileForEditing() throws -> URL {
         if !FileManager.default.fileExists(atPath: url.path) {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try encoder.encode(Profile.builtIn).write(to: url, options: .withoutOverwriting)
+            try write(Profile.builtIn, to: baseURL)
+            try write(Profile.builtIn, to: url)
         }
         return url
     }
