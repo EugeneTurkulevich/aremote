@@ -25,9 +25,11 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 
 **List of open apps:** swipe left or right or use the volume buttons to move, Play or click to switch, Menu or TV to cancel. It closes by itself after 10 seconds.
 
+In the menu and in the app list, swipes in the middle of the touchpad move at once. Swipes up and down at the left quarter change the brightness, at the right quarter the system volume; like in remote mode, they count after the finger rests for a moment.
+
 **On-screen keyboard:** Play or click types, Siri changes the language (Ukrainian / English), Menu or TV closes it.
 
-In remote mode, swipes left and right (seeking in a player) count only when they start at the top quarter of the touchpad, so a thumb resting on it to press does not move the video.
+In remote mode a swipe counts only when the finger rests for a moment (0.2 s) before it moves: a finger that lands already sliding does nothing. The touchpad also has zones, so a thumb resting on it to press changes nothing. Swipes left and right (seeking in a player) count only when they start at the top quarter. Swipes up and down at the right quarter do what the profile says (usually the volume), at the left quarter they change the brightness of the display with the cursor (most external displays cannot be changed); in the middle they do nothing. In the Video and Music profiles a click at the left quarter goes to the start or the previous track, at the right quarter to the next one.
 
 The touchpad works in the menu, in the app list and on the keyboard even when it is turned off. Whether it is on is kept after a restart.
 
@@ -94,7 +96,7 @@ It takes priority over the built-in profiles, which still cover the apps it does
 - **`version`**: only in copies of built-in profiles. When ARemote brings a newer built-in profile, the copy is updated, but everything you have changed stays yours. The file as it was before goes to `profiles.previous.json`. Remove `version` from a changed profile and it will never be updated.
 - **`apps`**: a bundle ID, or `site:address` for Safari and Chrome web apps.
 - **`mode`**: `trackpad` or `remote`.
-- **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`. Anything missing comes from the default profile.
+- **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`, and `selectLeft` and `selectRight` for a click at the left or right quarter of the touchpad. Anything missing comes from the default profile; a click at the edges that no profile names does what `select` does.
 
 | Action | Meaning |
 |---|---|

@@ -19,6 +19,21 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// In remote mode, swipes left and right (seeking in players) begin only at the top of the touchpad,
     /// so a thumb resting on it to press does not move the video.
     static let seekEdge = 0.75
+    /// Swipes up and down: the left quarter changes the brightness, the right one does what the profile says,
+    /// the middle nothing, so that pressing in the middle moves nothing.
+    static let sideZone = 0.25
+    /// In remote mode, and at the edges in the menu and the app list, a swipe counts only after the finger has
+    /// rested this long, s: a brush in passing does nothing.
+    static let swipeHold = 0.2
+
+    enum Edge { case left, right }
+    static func edge(_ x: Double) -> Edge? { x < sideZone ? .left : x > 1 - sideZone ? .right : nil }
+
+    /// The menu and the app list: the middle moves at once, the edges change the brightness and the volume after a rest.
+    private static func overlaySwipe(step: Double) -> SwipeEngine {
+        SwipeEngine { x in edge(x) == nil ? (step, 0) : (7, swipeHold) }
+    }
+    private var touchX: Double?   // where the finger is now, for a click
     private var siriPressed: DispatchWorkItem?   // Siri released once, waiting for a second press
     private var touchpadOn = (UserDefaults.standard.object(forKey: "touchpadOn") ?? UserDefaults.standard.object(forKey: "touchpadAtStart")) as? Bool ?? true {
         didSet { UserDefaults.standard.set(touchpadOn, forKey: "touchpadOn") }
@@ -26,7 +41,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var holds: [RemoteButton: DispatchWorkItem] = [:]   // buttons that are down, waiting for a long press
     private var reportedUpdate: [String] = []
     private var recent: [String] = []   // bundle IDs, the active app first
-    private var engine = PointerEngine(), swipe = SwipeEngine()
+    private var engine = PointerEngine(), swipe = SwipeEngine(hold: App.swipeHold)
     private var mode = Profile.Mode.trackpad
     private var profile = Profile.fallback
     private var chosenModes: [String: Profile.Mode] = [:]   // set by hand, kept per app until quit
@@ -97,16 +112,23 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let contacts = touches.filter { $0.state == 3 || $0.state == 4 }
             .map { PointerEngine.Contact(id: $0.id, x: Double($0.x), y: Double($0.y)) }
         if !contacts.isEmpty { zoom.remoteUsed() }
+        touchX = contacts.count == 1 ? contacts[0].x : nil
         let time = touches.first?.timestamp ?? 0
         let overlay = screenMenu.isOpen || keyboard.isOpen || switcher.isOpen
         guard touchpadOn || overlay else { return }   // the menu and the keyboard cannot do without it
         guard mode == .trackpad, !overlay else {
             guard let direction = swipe.frame(contacts, time: time) else { return }
-            if screenMenu.isOpen { screenMenu.handle(ScreenMenu.Input(direction)) }
-            else if keyboard.isOpen { moveKey(direction) }
-            else if switcher.isOpen { if direction == .left || direction == .right { switcher.move(forward: direction == .right) } }
-            else if direction == .left || direction == .right, (swipe.startY ?? 0) < Self.seekEdge { return }
-            else { run(Profile.Input(direction)) }
+            let vertical = direction == .up || direction == .down, up = direction == .up
+            let edge = Self.edge(swipe.startX ?? 0.5)
+            if keyboard.isOpen { moveKey(direction) }
+            else if screenMenu.isOpen || switcher.isOpen, let edge {
+                // The middle moves through the menu or the list, the edges change the brightness and the volume.
+                if vertical { edge == .left ? changeBrightness(up ? 1 : -1) : output.media(up ? .volumeUp : .volumeDown) }
+            }
+            else if screenMenu.isOpen { screenMenu.handle(ScreenMenu.Input(direction)) }
+            else if switcher.isOpen { if !vertical { switcher.move(forward: direction == .right) } }
+            else if !vertical { if (swipe.startY ?? 0) >= Self.seekEdge { run(Profile.Input(direction)) } }
+            else if let edge { edge == .left ? changeBrightness(up ? 1 : -1) : run(Profile.Input(direction)) }
             return
         }
         var position: CGPoint?
@@ -166,7 +188,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .touchpad where mode == .trackpad: click(.left, down)
         case .touchpad:
             swipe.clickChanged()
-            if down { run(.select) }
+            // In players a click at the edges skips back or ahead.
+            let edge = touchX.flatMap(Self.edge)
+            if down { run(edge == .left ? .selectLeft : edge == .right ? .selectRight : .select) }
         case .menu:
             press(button, down, short: { [unowned self] in
                 guard mode == .trackpad else { run(.menu); return }
@@ -175,7 +199,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }, long: { [unowned self] in
                 output.releaseAll()
                 switcher.open()
-                swipe = SwipeEngine(step: 5.5)
+                swipe = Self.overlaySwipe(step: 5.5)
             })
         case .playPause:
             press(button, down, short: { [unowned self] in run(.playPause) }, long: { [unowned self] in run(.fullScreen) })
@@ -208,7 +232,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
                 screenMenu.toggle()
                 if screenMenu.isOpen {
-                    swipe = SwipeEngine(step: 4.5)
+                    swipe = Self.overlaySwipe(step: 4.5)
                     menuOpenedAt = Date()
                 }
             }, long: { [unowned self] in
@@ -325,7 +349,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleHighlight() { highlight.enabled.toggle() }
 
     private func resetGestures() {
-        swipe = SwipeEngine()
+        swipe = SwipeEngine(hold: Self.swipeHold)   // the menu, the keyboard and the app list make their own
         engine.reset()
     }
 
@@ -374,6 +398,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             hud.show(new == .trackpad ? tr("Trackpad") : tr("Remote: %@", tr(profile.name)),
                      symbol: new == .trackpad ? "cursorarrow" : "appletvremote.gen1")
         }
+    }
+
+    /// Of the display with the cursor; most external ones cannot be changed.
+    private func changeBrightness(_ steps: Int) {
+        guard let display = activeScreen()?.displayID, Brightness.value(of: display) != nil else {
+            hud.show(tr("The brightness of this display cannot be changed"), symbol: "sun.max")
+            return
+        }
+        Brightness.change(of: display, by: steps)
+        let value = Brightness.value(of: display) ?? 0
+        hud.show(tr("Brightness: %@", "\(Int((value * 100).rounded()))%"), symbol: "sun.max")
     }
 
     private func click(_ button: CGMouseButton, _ down: Bool) {

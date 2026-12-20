@@ -25,12 +25,19 @@ struct RemoteHelp {
         lines = [
             .surface: off + [
                 Line(mode: .trackpad, text: tr("One finger: cursor, two fingers: scroll")),
-                Line(mode: .remote, text: tr("Swipe up or down: %@", Self.pair(profile, .up, .down))),
+                Line(mode: .remote, text: tr("Swipes: rest the finger for a moment first")),
+                Line(mode: .remote, text: tr("Swipe up or down at the left edge: brightness")),
+                Line(mode: .remote, text: tr("Swipe up or down at the right edge: %@", Self.pair(profile, .up, .down))),
                 Line(mode: .remote, text: tr("Swipe left or right from the top edge: %@", Self.pair(profile, .left, .right))),
+                Line(text: tr("In the menu and the app list: the middle moves, the edges change brightness and volume")),
             ],
             .click: off + [
                 Line(mode: .trackpad, text: tr("Click; press and move to drag")),
                 Line(mode: .remote, text: action(.select)),
+            ] + (profile.action(.selectLeft) == profile.action(.select) && profile.action(.selectRight) == profile.action(.select) ? [] : [
+                Line(mode: .remote, text: tr("At the left edge: %@", action(.selectLeft))),
+                Line(mode: .remote, text: tr("At the right edge: %@", action(.selectRight))),
+            ]) + [
                 Line(text: tr("In the menu and the app list: select")),
             ],
             .menu: [
@@ -112,8 +119,7 @@ struct RemoteHelp {
 /// A drawn Siri Remote (A1962) with what each button does written beside it.
 struct RemoteHelpView: View {
     let help: RemoteHelp
-    /// Where swipes left and right begin to count, from the bottom of the touchpad.
-    let seekEdge: Double
+    private let seekEdge = App.seekEdge, sideZone = App.sideZone
 
     private static let header = 70.0, gap = 40.0, side = 32.0
 
@@ -157,6 +163,15 @@ struct RemoteHelpView: View {
                     .frame(width: width, height: touchHeight * (1 - seekEdge)).position(x: cx, y: top + touchHeight * (1 - seekEdge) / 2)
                 Image(systemName: "arrow.left.and.right").font(.system(size: width * 0.11, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
                     .position(x: cx, y: top + touchHeight * (1 - seekEdge) / 2)
+                // Swipes up and down: brightness at the left edge, the profile at the right one.
+                ForEach([(false, "sun.max.fill"), (true, "arrow.up.and.down")], id: \.0) { right, symbol in
+                    let zoneWidth = width * sideZone, zoneHeight = touchHeight * seekEdge
+                    let x = right ? cx + width / 2 - zoneWidth / 2 : cx - width / 2 + zoneWidth / 2
+                    Rectangle().fill(Color.accentColor.opacity(help.mode == .remote ? 0.28 : 0.12))
+                        .frame(width: zoneWidth, height: zoneHeight).position(x: x, y: top + touchHeight - zoneHeight / 2)
+                    Image(systemName: symbol).font(.system(size: width * 0.09, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
+                        .position(x: x, y: top + touchHeight - zoneHeight / 2)
+                }
 
                 ForEach(left.indices, id: \.self) { leader(from: left[$0].2, edge: leftEdge, to: leftY[$0]) }
                 ForEach(right.indices, id: \.self) { leader(from: right[$0].2, edge: rightEdge, to: rightY[$0]) }
@@ -292,7 +307,7 @@ struct RemoteHelpView: View {
     let mode = d.string(forKey: "renderMode").flatMap(Profile.Mode.init) ?? profile.mode
     let help = RemoteHelp(profile: profile, mode: mode, touchpadOn: !d.bool(forKey: "renderTouchpadOff"), zoomEverything: false)
     let width = d.double(forKey: "renderWidth") > 0 ? d.double(forKey: "renderWidth") : 1240
-    let view = RemoteHelpView(help: help, seekEdge: App.seekEdge)
+    let view = RemoteHelpView(help: help)
         .frame(width: width, height: 900).background(Color(white: 0.11)).environment(\.colorScheme, .dark)
     let renderer = ImageRenderer(content: view)
     renderer.scale = 1

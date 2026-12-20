@@ -23,9 +23,35 @@ private func run(dx: Double, dy: Double, frames: Int, ids: [Int32] = [1]) -> [Sw
     var e = SwipeEngine()
     _ = e.frame([C(id: 1, x: 0.5, y: 0.9)], time: 1)
     _ = e.frame([C(id: 1, x: 0.6, y: 0.5)], time: 1.015)
-    #expect(e.startY == 0.9)
+    #expect(e.startX == 0.5 && e.startY == 0.9)
     _ = e.frame([], time: 1.03)
-    #expect(e.startY == nil)
-    _ = e.frame([C(id: 2, x: 0.5, y: 0.2)], time: 1.045)
-    #expect(e.startY == 0.2)
+    #expect(e.startX == nil && e.startY == nil)
+    _ = e.frame([C(id: 2, x: 0.1, y: 0.2)], time: 1.045)
+    #expect(e.startX == 0.1 && e.startY == 0.2)
+}
+
+/// Rests for `rest` seconds, then slides right.
+private func restThenSlide(rest: Double, hold: Double) -> [SwipeEngine.Direction] {
+    var e = SwipeEngine(hold: hold)
+    var out: [SwipeEngine.Direction] = []
+    var t = 1.0
+    while t < 1 + rest { _ = e.frame([C(id: 1, x: 0.1, y: 0.5)], time: t); t += 0.015 }
+    for i in 0..<10 { if let d = e.frame([C(id: 1, x: 0.1 + 0.03 * Double(i), y: 0.5)], time: t) { out.append(d) }; t += 0.015 }
+    return out
+}
+
+@Test func aSwipeAfterARestCounts() { #expect(restThenSlide(rest: 0.3, hold: 0.2) == [.right]) }
+@Test func aFingerThatLandsSlidingDoesNot() {
+    #expect(restThenSlide(rest: 0, hold: 0.2).isEmpty)
+    #expect(restThenSlide(rest: 0.1, hold: 0.2).isEmpty)   // starting too early spoils the whole touch
+}
+@Test func withoutAHoldSwipesCountAtOnce() { #expect(restThenSlide(rest: 0, hold: 0) == [.right]) }
+
+@Test func theFeelFollowsWhereTheFingerLands() {
+    func swipe(at x: Double) -> [SwipeEngine.Direction] {
+        var e = SwipeEngine { x in x < 0.25 ? (7, 0.2) : (4.5, 0) }
+        return (0..<12).compactMap { e.frame([C(id: 1, x: x, y: 0.2 + 0.03 * Double($0))], time: 1 + 0.015 * Double($0)) }
+    }
+    #expect(swipe(at: 0.1).isEmpty)          // the edge waits for a rest
+    #expect(swipe(at: 0.5) == [.up, .up])    // the middle moves at once, in shorter steps
 }

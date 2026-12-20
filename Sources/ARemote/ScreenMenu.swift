@@ -93,7 +93,7 @@ final class ScreenMenu {
             holder.panel.setFrame(NSRect(x: x, y: f.midY - size.height / 2, width: size.width, height: size.height), display: true)
             if let help {
                 let height = min(f.height - 2 * margin, 900)
-                helpHost.rootView = AnyView(RemoteHelpView(help: help, seekEdge: App.seekEdge))
+                helpHost.rootView = AnyView(RemoteHelpView(help: help))
                 helpHolder.panel.setFrame(NSRect(x: x + size.width + gap, y: f.midY - height / 2, width: helpWidth, height: height), display: true)
                 helpHolder.panel.orderFrontRegardless()
             } else {

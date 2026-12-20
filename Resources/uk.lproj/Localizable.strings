@@ -3,8 +3,11 @@
 "Allow control of the Mac…" = "Надати дозвіл на керування Mac…";
 "Another app is using the remote" = "Пульт зайнятий іншою програмою";
 "Apps" = "Програми";
+"At the left edge: %@" = "Біля лівого краю: %@";
+"At the right edge: %@" = "Біля правого краю: %@";
 "arrow keys %@" = "стрілки %@";
 "Brightness" = "Яскравість";
+"Brightness: %@" = "Яскравість: %@";
 "Buttons of the remote" = "Кнопки пульта";
 "Cinema mode for full-screen video" = "Кінорежим для повноекранного відео";
 "Click; press and move to drag" = "Клік; натиснути й вести: перетягування";
@@ -25,6 +28,7 @@
 "full screen" = "повний екран";
 "hold" = "утримання";
 "Home folder" = "Домашня тека";
+"In the menu and the app list: the middle moves, the edges change brightness and volume" = "У меню та списку програм: посередині гортати, по краях яскравість і гучність";
 "In the menu and the app list: move" = "У меню та списку програм: гортати";
 "In the menu and the app list: select" = "У меню та списку програм: вибрати";
 "In Mission Control: switch Spaces" = "У Mission Control: перемикає простори";
@@ -76,8 +80,11 @@
 "Sound" = "Звук";
 "space" = "пробіл";
 "Swipe left or right from the top edge: %@" = "Свайп уліво чи вправо від верхнього краю: %@";
-"Swipe up or down: %@" = "Свайп угору чи вниз: %@";
+"Swipe up or down at the left edge: brightness" = "Свайп угору чи вниз біля лівого краю: яскравість";
+"Swipe up or down at the right edge: %@" = "Свайп угору чи вниз біля правого краю: %@";
+"Swipes: rest the finger for a moment first" = "Свайпи: спершу на мить притримайте палець";
 "the keyboard wakes it" = "будить клавіатура";
+"The brightness of this display cannot be changed" = "Яскравість цього екрана змінити не можна";
 "The remote is asleep: press any button" = "Пульт спить: натисніть будь-яку кнопку";
 "The remote is connected" = "Пульт підключено";
 "the remote wakes it" = "будить пульт";

@@ -88,3 +88,11 @@ func brokenFileKeepsBuiltInProfiles(_ json: String) throws {
     #expect(store.error != nil)
     #expect(store.profiles.count == Profile.builtIn.count)
 }
+
+@Test func aClickAtTheEdgesSkipsInPlayersAndSelectsElsewhere() {
+    let store = ProfileStore(url: tempURL())
+    #expect(store.profile(for: "com.colliderli.iina").action(.selectLeft).text == "media:previous")
+    #expect(store.profile(for: "com.spotify.client").action(.selectRight).text == "media:next")
+    let keynote = store.profile(for: "com.apple.Keynote")
+    #expect(keynote.action(.selectLeft) == keynote.action(.select))
+}

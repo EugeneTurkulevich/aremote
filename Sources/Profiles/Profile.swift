@@ -1,6 +1,12 @@
 public struct Profile: Codable {
     public enum Mode: String, Codable { case trackpad, remote }
-    public enum Input: String, CaseIterable { case up, down, left, right, select, menu, playPause, fullScreen }
+    public enum Input: String, CaseIterable {
+        case up, down, left, right, select, menu, playPause, fullScreen
+        case selectLeft, selectRight   // a click at the left or right quarter of the touchpad
+
+        /// What an input does when no profile names it, the default one included.
+        var standIn: Input? { self == .selectLeft || self == .selectRight ? .select : nil }
+    }
 
     public let name: String                // built-in names are also translation keys
     /// Set for built-in profiles and their copies in the user's file. Raise it with every change of a built-in one.
@@ -10,7 +16,7 @@ public struct Profile: Codable {
     public let actions: [String: Action]   // Input name -> action; anything missing uses the fallback
 
     public func action(_ input: Input) -> Action {
-        actions[input.rawValue] ?? Self.fallback.actions[input.rawValue] ?? .none
+        actions[input.rawValue] ?? Self.fallback.actions[input.rawValue] ?? input.standIn.map(action) ?? .none
     }
 
     init(name: String, version: Int?, apps: [String], mode: Mode, actions: [String: Action]) {
@@ -38,11 +44,12 @@ public struct Profile: Codable {
     ])
 
     public static let builtIn = [
-        Profile("Video", v: 1, ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"], .remote,
-                [.select: "key:space", .playPause: "key:space"]),
-        Profile("Music", v: 1, ["com.apple.Music", "com.spotify.client"], .remote,
+        // A click at the edges: the media keys, which go back to the start first, like the keys of the keyboard.
+        Profile("Video", v: 2, ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"], .remote,
+                [.select: "key:space", .playPause: "key:space", .selectLeft: "media:previous", .selectRight: "media:next"]),
+        Profile("Music", v: 2, ["com.apple.Music", "com.spotify.client"], .remote,
                 [.left: "player:previous", .right: "player:next", .up: "media:volumeUp", .down: "media:volumeDown",
-                 .select: "player:playPause", .playPause: "player:playPause"]),
+                 .select: "player:playPause", .playPause: "player:playPause", .selectLeft: "media:previous", .selectRight: "media:next"]),
         // Web apps. They cannot be scripted, so use the sites' own shortcuts.
         Profile("YouTube", v: 1, ["site:youtube.com"], .trackpad,
                 [.select: "key:k", .playPause: "key:k", .fullScreen: "key:f"]),
