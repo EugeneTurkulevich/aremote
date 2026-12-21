@@ -42,7 +42,13 @@ public final class MotionSensors {
             size = max(int(d, kIOHIDMaxInputReportSizeKey), 64)
             buffer = .allocate(capacity: size)
         }
-        deinit { buffer.deallocate() }
+        /// The device writes into the buffer until it is told to stop, also after a failed open.
+        deinit {
+            IOHIDDeviceRegisterInputReportWithTimeStampCallback(device, buffer, size, nil, nil)
+            IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+            IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone))
+            buffer.deallocate()
+        }
     }
 
     /// Set while the remote may have its sensors on, so that a copy that was killed is cleaned up after by the next one.
