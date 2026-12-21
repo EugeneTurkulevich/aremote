@@ -61,6 +61,7 @@ final class SystemMenu {
         let apps: [(String, URL?)] = [
             ("Spotify", installed("com.spotify.client")), ("Apple TV", installed("com.apple.TV")),
             ("Netflix", webApps["netflix.com"]), ("YouTube", webApps["youtube.com"]),
+            ("Google Photos", webApps["photos.google.com"]),
             ("IINA", installed("com.colliderli.iina")),
         ]
         let running = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.standardizedFileURL.path })

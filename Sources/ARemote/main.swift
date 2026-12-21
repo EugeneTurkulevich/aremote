@@ -36,6 +36,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var isFullScreen = false   // the active app's full-screen window is in front
     private var isPlayerWindow = false   // its window in focus has no title, as a player's
     private let focus = FocusWatch()
+    private var recentTouches: [[Touch]] = []   // the last 0.3 s as they came, hovering fingers too: for the log
     private var touchX: Double?   // where the finger is now, for a click
     private var fingers = ClickFingers()   // on the touchpad now: a click with two is a right click, like on a Mac
     private var clickedButton = CGMouseButton.left   // released with the touchpad, whatever the fingers do meanwhile
@@ -48,6 +49,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var recent: [String] = []   // bundle IDs, the active app first
     private var engine = PointerEngine(), swipe = SwipeEngine(hold: App.swipeHold)
     private var flick = SwipeEngine(once: true)   // left and right in profiles with free swipes
+    private var tap = TapEngine()   // at the edges, in the same profiles
     private var mode = Profile.Mode.trackpad
     private var profile = Profile.fallback
     private var chosenModes: [String: Profile.Mode] = [:]   // set by hand, kept per app and full screen until quit
@@ -117,6 +119,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func handle(_ touches: [Touch]) {
         guard !display.isAsleep else { return }   // a light touch should not wake the display
+        recentTouches = recentTouches.suffix(19) + [touches]
         // 3 = touch-down, 4 = touching. Other states are hovering or lifting.
         let contacts = touches.filter { $0.state == 3 || $0.state == 4 }
             .map { PointerEngine.Contact(id: $0.id, x: Double($0.x), y: Double($0.y)) }
@@ -130,6 +133,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let free = !overlay && profile.freeSwipes == true
             let flicked = flick.frame(contacts, time: time), swiped = swipe.frame(contacts, time: time)
             if free, let flicked, flicked == .left || flicked == .right { run(Profile.Input(flicked)) }
+            // The remote does not report every press of the touchpad, so there a light tap at the edges is enough.
+            if let x = tap.frame(contacts, time: time), free, let edge = Self.edge(x) {
+                logger.notice("tap at \(x, format: .fixed(precision: 2), privacy: .public)")
+                run(edge == .left ? .selectLeft : .selectRight)
+            }
             guard let direction = swiped else { return }
             let vertical = direction == .up || direction == .down, up = direction == .up
             let edge = Self.edge(swipe.startX ?? 0.5)
@@ -207,8 +215,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .touchpad:
             swipe.clickChanged()
             flick.clickChanged()
+            tap.clickChanged()
             // In players a click at the edges skips back or ahead.
             let edge = touchX.flatMap(Self.edge)
+            logTouches(down)
             if down { run(edge == .left ? .selectLeft : edge == .right ? .selectRight : .select) }
         case .menu:
             press(button, down, short: { [unowned self] in run(.menu) }, long: { [unowned self] in
@@ -262,6 +272,17 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 volume(button == .volumeUp ? .volumeUp : .volumeDown, down)
             }
         }
+    }
+
+    /// What the touchpad saw around a click, to tell a finger that presses from a hand that only holds the remote.
+    private func logTouches(_ down: Bool) {
+        let ids = Set(recentTouches.joined().map(\.id)).sorted()
+        let text = ids.map { id in
+            let all = recentTouches.compactMap { $0.first { $0.id == id } }, t = all[all.count - 1]
+            return String(format: "#%d state=%d (%.2f,%.2f) axes %.1f/%.1f, age %d frames, size ", id, t.state, t.x, t.y, t.major, t.minor, all.count)
+                + all.enumerated().filter { ($0.offset - all.count + 1) % 3 == 0 }.map { String(format: "%.2f", $0.element.size) }.joined(separator: " ")
+        }.joined(separator: " | ")
+        logger.notice("click \(down ? "down" : "up", privacy: .public): \(text, privacy: .public)")
     }
 
     private func run(_ input: Profile.Input) {
@@ -365,6 +386,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func resetGestures() {
         flick = SwipeEngine(once: true)
+        tap = TapEngine()
         swipe = SwipeEngine(hold: Self.swipeHold)   // the menu, the keyboard and the app list make their own
         engine.reset()
     }

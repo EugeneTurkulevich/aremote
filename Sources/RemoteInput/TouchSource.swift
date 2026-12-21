@@ -6,6 +6,7 @@ public struct Touch {
     public let id: Int32, state: Int32
     public let x: Float, y: Float
     public let timestamp: Double
+    public let size: Float, major: Float, minor: Float   // how much of the finger touches: total signal, axes of its ellipse
 }
 
 /// Reads the remote's touch surface through the private MultitouchSupport framework.
@@ -52,7 +53,8 @@ public final class TouchSource {
                 let frame = (0..<Int(count)).compactMap { i -> Touch? in
                     guard let t = touches?[i] else { return nil }
                     return Touch(id: t.pathIndex, state: t.state, x: t.normalized.position.x,
-                                 y: t.normalized.position.y, timestamp: t.timestamp)
+                                 y: t.normalized.position.y, timestamp: t.timestamp,
+                                 size: t.zTotal, major: t.majorAxis, minor: t.minorAxis)
                 }
                 DispatchQueue.main.async { TouchSource.current?.onFrame(frame) }
                 return 0

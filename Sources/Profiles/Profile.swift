@@ -15,7 +15,8 @@ public struct Profile: Codable {
     public let mode: Mode                  // chosen when the app comes to the front
     public let fullScreenMode: Mode?       // while its full-screen window is in front; nil: the same as `mode`
     public let playerWindowMode: Mode?     // while a window without a title is in front, as Apple TV plays a film in
-    /// In remote mode, swipes left and right count anywhere on the touchpad and at once, one step for each touch:
+    /// In remote mode, swipes left and right count anywhere on the touchpad and at once, one step for each touch,
+    /// and a light tap at the edges does the same as a click there:
     /// for turning pages or photos, where a stray one does no harm. nil: as in players, from the top edge after a rest.
     public let freeSwipes: Bool?
     public let actions: [String: Action]   // Input name -> action; anything missing uses the fallback

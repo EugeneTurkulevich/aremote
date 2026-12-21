@@ -42,7 +42,7 @@ struct RemoteHelp {
             ] + (profile.action(.selectLeft) == profile.action(.select) && profile.action(.selectRight) == profile.action(.select) ? [] : [
                 Line(mode: .remote, text: tr("At the left edge: %@", action(.selectLeft))),
                 Line(mode: .remote, text: tr("At the right edge: %@", action(.selectRight))),
-            ]) + [
+            ]) + (free ? [Line(mode: .remote, text: tr("At the edges a light tap is enough"))] : []) + [
                 Line(text: tr("In the menu and the app list: select")),
             ],
             .menu: [
