@@ -105,6 +105,12 @@ final class EventOutput {
             if pid.map(FullScreen.closeUntitledWindow) != true { perform(Action("key:escape")!, app: app) }
         case .fullScreen:
             if !FullScreen.toggleActiveWindow() { perform(Action("key:ctrl+cmd+f")!, app: app) }
+        case .leaveFullScreen:
+            perform(Action("key:escape")!, app: app)
+            // A site's own full screen ends with Escape: only what is left after it is changed.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                if !FullScreen.leave() { logger.error("could not leave the full screen") }
+            }
         case let .media(key): media(key)
         case let .player(key):
             player.send(key, to: app) { [weak self] sent in

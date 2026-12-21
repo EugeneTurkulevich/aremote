@@ -96,6 +96,14 @@ enum FullScreen {
         return AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString, !on as CFBoolean) == .success
     }
 
+    /// Never enters it, unlike the toggle. False when the window cannot be changed this way.
+    static func leave() -> Bool {
+        var on: CFTypeRef?
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, let window = currentWindow(of: pid),
+              AXUIElementCopyAttributeValue(window, "AXFullScreen" as CFString, &on) == .success, let on = on as? Bool else { return false }
+        return !on || AXUIElementSetAttributeValue(window, "AXFullScreen" as CFString, false as CFBoolean) == .success
+    }
+
     /// Presses the window's own close button: the app may still ask about unsaved work. False when there is none.
     static func closeWindow(of pid: pid_t) -> Bool {
         guard let window = currentWindow(of: pid), let button = element(window, kAXCloseButtonAttribute) else { return false }

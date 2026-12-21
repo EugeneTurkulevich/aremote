@@ -15,20 +15,24 @@ struct RemoteHelp {
 
     let mode: Profile.Mode
     let profile: String
+    let freeSwipes: Bool
     let lines: [Part: [Line]]
 
     init(profile: Profile, mode: Profile.Mode, touchpadOn: Bool, zoomEverything: Bool) {
         self.mode = mode
         self.profile = tr(profile.name)
+        let free = profile.freeSwipes == true
+        freeSwipes = free
         func action(_ input: Profile.Input) -> String { Self.describe(profile.action(input)) }
         let off = touchpadOn ? [] : [Line(text: tr("Turned off: hold Siri to turn it on"))]
         lines = [
             .surface: off + [
                 Line(mode: .trackpad, text: tr("One finger: cursor, two fingers: scroll")),
-                Line(mode: .remote, text: tr("Swipes: rest the finger for a moment first")),
+                Line(mode: .remote, text: free ? tr("Swipes up and down: rest the finger for a moment first") : tr("Swipes: rest the finger for a moment first")),
                 Line(mode: .remote, text: tr("Swipe up or down at the left edge: brightness")),
                 Line(mode: .remote, text: tr("Swipe up or down at the right edge: %@", Self.pair(profile, .up, .down))),
-                Line(mode: .remote, text: tr("Swipe left or right from the top edge: %@", Self.pair(profile, .left, .right))),
+                Line(mode: .remote, text: free ? tr("Swipe left or right anywhere: %@", Self.pair(profile, .left, .right))
+                     : tr("Swipe left or right from the top edge: %@", Self.pair(profile, .left, .right))),
                 Line(text: tr("In the menu and the app list: the middle moves, the edges change brightness and volume")),
             ],
             .click: off + [
@@ -98,6 +102,7 @@ struct RemoteHelp {
         case .click: return tr("click")
         case .closePlayer: return tr("close the player window, Esc elsewhere")
         case .fullScreen: return tr("full screen")
+        case .leaveFullScreen: return tr("back and out of the full screen")
         case let .media(key), let .player(key):
             switch key {
             case .volumeUp: return tr("louder")
@@ -174,10 +179,11 @@ struct RemoteHelpView: View {
                     .frame(width: width, height: height).position(x: cx, y: top + height / 2)
                 UnevenRoundedRectangle(topLeadingRadius: width * 0.3, topTrailingRadius: width * 0.3).fill(Color(white: 0.21))
                     .frame(width: width, height: touchHeight).position(x: cx, y: top + touchHeight / 2)
-                // Swipes left and right count only here in remote mode.
+                // Swipes left and right count only here in remote mode, unless the profile takes them anywhere.
+                let seekHeight = touchHeight * (help.freeSwipes ? 1 : 1 - seekEdge)
                 UnevenRoundedRectangle(topLeadingRadius: width * 0.3, topTrailingRadius: width * 0.3)
                     .fill(Color.accentColor.opacity(help.mode == .remote ? 0.4 : 0.18))
-                    .frame(width: width, height: touchHeight * (1 - seekEdge)).position(x: cx, y: top + touchHeight * (1 - seekEdge) / 2)
+                    .frame(width: width, height: seekHeight).position(x: cx, y: top + seekHeight / 2)
                 Image(systemName: "arrow.left.and.right").font(.system(size: width * 0.11, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
                     .position(x: cx, y: top + touchHeight * (1 - seekEdge) / 2)
                 // Swipes up and down: brightness at the left edge, the profile at the right one.

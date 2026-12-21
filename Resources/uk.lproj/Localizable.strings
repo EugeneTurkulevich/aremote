@@ -13,6 +13,7 @@
 "Cinema mode for full-screen video" = "Кінорежим для повноекранного відео";
 "Click; press and move to drag" = "Клік; натиснути й вести: перетягування";
 "click" = "клік";
+"back and out of the full screen" = "назад і вихід із повного екрана";
 "close the player window, Esc elsewhere" = "закрити вікно програвання, деінде Esc";
 "Close window" = "Закрити вікно";
 "Close window: %@" = "Закрити вікно: %@";
@@ -82,9 +83,11 @@
 "Slow" = "Повільно";
 "Sound" = "Звук";
 "space" = "пробіл";
+"Swipe left or right anywhere: %@" = "Свайп уліво чи вправо будь-де: %@";
 "Swipe left or right from the top edge: %@" = "Свайп уліво чи вправо від верхнього краю: %@";
 "Swipe up or down at the left edge: brightness" = "Свайп угору чи вниз біля лівого краю: яскравість";
 "Swipe up or down at the right edge: %@" = "Свайп угору чи вниз біля правого краю: %@";
+"Swipes up and down: rest the finger for a moment first" = "Свайпи вгору і вниз: спершу на мить притримайте палець";
 "Swipes: rest the finger for a moment first" = "Свайпи: спершу на мить притримайте палець";
 "the keyboard wakes it" = "будить клавіатура";
 "The brightness of this display cannot be changed" = "Яскравість цього екрана змінити не можна";

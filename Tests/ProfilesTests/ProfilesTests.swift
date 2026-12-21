@@ -7,7 +7,7 @@ private func tempURL() -> URL {
 }
 
 @Test func actionTextRoundTrips() {
-    for text in ["none", "click", "closeplayer", "fullscreen", "media:next", "player:playPause", "key:left", "key:cmd+alt+p"] { #expect(Action(text)?.text == text) }
+    for text in ["none", "click", "closeplayer", "fullscreen", "leavefullscreen", "media:next", "player:playPause", "key:left", "key:cmd+alt+p"] { #expect(Action(text)?.text == text) }
     for text in ["", "key:", "key:foo+left", "key:cmd+", "media:boom", "player:volumeUp", "left"] { #expect(Action(text) == nil, "\(text)") }
 }
 
@@ -140,7 +140,9 @@ func brokenFileKeepsBuiltInProfiles(_ json: String) throws {
     let photos = ProfileStore(url: tempURL()).profile(for: "x", site: "photos.google.com")
     #expect(photos.mode(fullScreen: false) == .trackpad && photos.mode(fullScreen: true) == .remote)
     #expect(photos.action(.menu, in: .trackpad).text == "key:cmd+[")
-    #expect(photos.action(.menu, in: .remote).text == "key:escape")
+    #expect(photos.action(.menu, in: .remote).text == "leavefullscreen")
+    #expect(photos.action(.selectLeft).text == "key:left" && photos.action(.selectRight).text == "key:right")
+    #expect(photos.freeSwipes == true && Profile.fallback.freeSwipes == nil)
     #expect(photos.action(.left, in: .remote).text == "key:left" && photos.action(.right, in: .remote).text == "key:right")
 }
 

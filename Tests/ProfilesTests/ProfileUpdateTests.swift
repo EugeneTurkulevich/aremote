@@ -72,7 +72,7 @@ private func update(_ mine: Profile, from old: Profile, to new: Profile) -> Prof
         "Music 3 ddc1d52b",
         "YouTube 4 3b6e6d7b",
         "Netflix 4 65b8ae46",
-        "Google Photos 1 9ce410a1",
+        "Google Photos 2 19e66f61",
         "YouTube Music 1 61d496a1",
         "Presentation 1 bda092b1",
     ]

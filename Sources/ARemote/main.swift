@@ -47,6 +47,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var reportedUpdate: [String] = []
     private var recent: [String] = []   // bundle IDs, the active app first
     private var engine = PointerEngine(), swipe = SwipeEngine(hold: App.swipeHold)
+    private var flick = SwipeEngine(once: true)   // left and right in profiles with free swipes
     private var mode = Profile.Mode.trackpad
     private var profile = Profile.fallback
     private var chosenModes: [String: Profile.Mode] = [:]   // set by hand, kept per app and full screen until quit
@@ -126,7 +127,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let overlay = screenMenu.isOpen || keyboard.isOpen || switcher.isOpen
         guard touchpadOn || overlay else { return }   // the menu and the keyboard cannot do without it
         guard mode == .trackpad, !overlay else {
-            guard let direction = swipe.frame(contacts, time: time) else { return }
+            let free = !overlay && profile.freeSwipes == true
+            let flicked = flick.frame(contacts, time: time), swiped = swipe.frame(contacts, time: time)
+            if free, let flicked, flicked == .left || flicked == .right { run(Profile.Input(flicked)) }
+            guard let direction = swiped else { return }
             let vertical = direction == .up || direction == .down, up = direction == .up
             let edge = Self.edge(swipe.startX ?? 0.5)
             if keyboard.isOpen { moveKey(direction) }
@@ -136,7 +140,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             else if screenMenu.isOpen { screenMenu.handle(ScreenMenu.Input(direction)) }
             else if switcher.isOpen { if !vertical { switcher.move(forward: direction == .right) } }
-            else if !vertical { if (swipe.startY ?? 0) >= Self.seekEdge { run(Profile.Input(direction)) } }
+            else if !vertical { if !free, (swipe.startY ?? 0) >= Self.seekEdge { run(Profile.Input(direction)) } }
             else if let edge { edge == .left ? changeBrightness(up ? 1 : -1) : run(Profile.Input(direction)) }
             return
         }
@@ -202,6 +206,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             click(clickedButton, down)
         case .touchpad:
             swipe.clickChanged()
+            flick.clickChanged()
             // In players a click at the edges skips back or ahead.
             let edge = touchX.flatMap(Self.edge)
             if down { run(edge == .left ? .selectLeft : edge == .right ? .selectRight : .select) }
@@ -359,6 +364,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleHighlight() { highlight.enabled.toggle() }
 
     private func resetGestures() {
+        flick = SwipeEngine(once: true)
         swipe = SwipeEngine(hold: Self.swipeHold)   // the menu, the keyboard and the app list make their own
         engine.reset()
     }

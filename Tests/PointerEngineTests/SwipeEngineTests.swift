@@ -76,3 +76,17 @@ private func restThenSlide(rest: Double, hold: Double) -> [SwipeEngine.Direction
     #expect(swipe(at: 0.1).isEmpty)          // the edge waits for a rest
     #expect(swipe(at: 0.5) == [.up, .up])    // the middle moves at once, in shorter steps
 }
+
+@Test func aFlickCountsOnceForEachTouch() {
+    var e = SwipeEngine(once: true)
+    var t = 1.0
+    func slide(_ id: Int32) -> [SwipeEngine.Direction] {
+        (0..<42).compactMap { i in t += 0.015; return e.frame([C(id: id, x: 0.1 + 0.02 * Double(i), y: 0.5)], time: t) }
+    }
+    #expect(slide(1) == [.right])
+    #expect(slide(2) == [.right])
+    _ = e.frame([C(id: 3, x: 0.1, y: 0.5)], time: t + 0.015)
+    t += 0.015
+    e.clickChanged()
+    #expect(slide(3).isEmpty)   // a press is not a swipe until the finger is lifted
+}

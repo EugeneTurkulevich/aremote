@@ -15,6 +15,9 @@ public struct Profile: Codable {
     public let mode: Mode                  // chosen when the app comes to the front
     public let fullScreenMode: Mode?       // while its full-screen window is in front; nil: the same as `mode`
     public let playerWindowMode: Mode?     // while a window without a title is in front, as Apple TV plays a film in
+    /// In remote mode, swipes left and right count anywhere on the touchpad and at once, one step for each touch:
+    /// for turning pages or photos, where a stray one does no harm. nil: as in players, from the top edge after a rest.
+    public let freeSwipes: Bool?
     public let actions: [String: Action]   // Input name -> action; anything missing uses the fallback
     /// Only in that mode, before `actions`.
     public let trackpadActions: [String: Action]?, remoteActions: [String: Action]?
@@ -33,23 +36,24 @@ public struct Profile: Codable {
     public func action(_ input: Input) -> Action { action(input, in: .remote) }
 
     init(name: String, version: Int?, apps: [String], mode: Mode, fullScreenMode: Mode? = nil, playerWindowMode: Mode? = nil,
-         actions: [String: Action], trackpadActions: [String: Action]? = nil, remoteActions: [String: Action]? = nil) {
+         freeSwipes: Bool? = nil, actions: [String: Action], trackpadActions: [String: Action]? = nil, remoteActions: [String: Action]? = nil) {
         self.name = name
         self.version = version
         self.apps = apps
         self.mode = mode
         self.fullScreenMode = fullScreenMode
         self.playerWindowMode = playerWindowMode
+        self.freeSwipes = freeSwipes
         self.actions = actions
         self.trackpadActions = trackpadActions
         self.remoteActions = remoteActions
     }
 
     private init(_ name: String, v version: Int? = nil, _ apps: [String], _ mode: Mode, fullScreen: Mode? = nil, player: Mode? = nil,
-                 _ actions: [Input: String], trackpad: [Input: String]? = nil) {
+                 freeSwipes: Bool? = nil, _ actions: [Input: String], trackpad: [Input: String]? = nil, remote: [Input: String]? = nil) {
         func parse(_ a: [Input: String]) -> [String: Action] { Dictionary(uniqueKeysWithValues: a.map { ($0.rawValue, Action($1)!) }) }
         self.init(name: name, version: version, apps: apps, mode: mode, fullScreenMode: fullScreen, playerWindowMode: player,
-                  actions: parse(actions), trackpadActions: trackpad.map(parse))
+                  freeSwipes: freeSwipes, actions: parse(actions), trackpadActions: trackpad.map(parse), remoteActions: remote.map(parse))
     }
 
     /// Every input the profile names, in any mode: for checking the user's file.
@@ -63,7 +67,7 @@ public struct Profile: Codable {
     /// Versions are not compared.
     func hasSameContent(as other: Profile) -> Bool {
         name == other.name && Set(apps) == Set(other.apps) && mode == other.mode && fullScreenMode == other.fullScreenMode
-            && playerWindowMode == other.playerWindowMode
+            && playerWindowMode == other.playerWindowMode && (freeSwipes ?? false) == (other.freeSwipes ?? false)
             && actions == other.actions && (trackpadActions ?? [:]) == (other.trackpadActions ?? [:])
             && (remoteActions ?? [:]) == (other.remoteActions ?? [:])
     }
@@ -98,9 +102,11 @@ public struct Profile: Codable {
                 [.select: "key:k", .playPause: "key:k", .fullScreen: "key:f"], trackpad: [.menu: "key:cmd+[", .playPause: "click"]),
         Profile("Netflix", v: 4, ["site:netflix.com"], .trackpad, fullScreen: .remote,
                 [.select: "key:space", .playPause: "key:space", .fullScreen: "key:f"], trackpad: [.menu: "key:cmd+[", .playPause: "click"]),
-        // The cursor to pick a photo in a window; on the full screen the arrows turn the photos and Space plays a video.
-        Profile("Google Photos", v: 1, ["site:photos.google.com"], .trackpad, fullScreen: .remote,
-                [.select: "key:space", .playPause: "key:space"], trackpad: [.menu: "key:cmd+[", .playPause: "click"]),
+        // The cursor to pick a photo in a window; on the full screen swipes and clicks at the edges turn the photos,
+        // Space plays a video, and Menu goes back to the photos and out of the full screen, which brings the cursor back.
+        Profile("Google Photos", v: 2, ["site:photos.google.com"], .trackpad, fullScreen: .remote, freeSwipes: true,
+                [.select: "key:space", .playPause: "key:space", .selectLeft: "key:left", .selectRight: "key:right"],
+                trackpad: [.menu: "key:cmd+[", .playPause: "click"], remote: [.menu: "leavefullscreen"]),
         Profile("YouTube Music", v: 1, ["site:music.youtube.com"], .trackpad,
                 [.left: "key:k", .right: "key:j", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "key:space", .playPause: "key:space"]),
