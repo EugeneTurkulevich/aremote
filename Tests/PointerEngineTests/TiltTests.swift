@@ -17,13 +17,25 @@ private func pitched(_ degrees: Double) -> V { V(sin(degrees * .pi / 360), 0, 0)
     var d = Dial()
     var total = 0
     for a in stride(from: 0.0, through: 9, by: 1) { total += d.motion(attitude: rolled(a)) }
-    #expect(total == 0 && !d.isTurning)
+    #expect(total == 0 && d.axis == nil)
     for a in stride(from: 9.0, through: 41, by: 1) { total += d.motion(attitude: rolled(a)) }
-    #expect(total == 5 && d.isTurning)
+    #expect(total == 5 && d.axis == .roll)
     // trembling around a step does not change it back and forth
     for a in [40.0, 41, 39.5, 40.5] { #expect(d.motion(attitude: rolled(a)) == 0) }
     for a in stride(from: 41.0, through: 9, by: -1) { total += d.motion(attitude: rolled(a)) }
     #expect(total == 0)
+}
+
+@Test func dialKeepsTheAxisItStartedWith() {
+    var d = Dial()
+    _ = d.motion(attitude: pitched(0))
+    #expect(d.motion(attitude: pitched(11)) == 0 && d.axis == nil)
+    #expect(d.motion(attitude: pitched(25)) == 3 && d.axis == .pitch)
+    // Back to level and rolled instead: the brightness follows the nose down, the roll does not count.
+    #expect(d.motion(attitude: rolled(40)) == -6 && d.axis == .pitch)
+    var down = Dial()
+    _ = down.motion(attitude: pitched(0))
+    #expect(down.motion(attitude: pitched(-25)) == -3)
 }
 
 /// Fingers rest while the remote goes to `attitude`; what has built up in one second.

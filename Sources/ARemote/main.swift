@@ -236,8 +236,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let attitude = AirMouse.Vector(s.x, s.y, s.z)
         if dial != nil {
             let steps = dial!.motion(attitude: attitude)
-            if dial!.isTurning { stopRepeat(); pendingVolume = nil }
-            for _ in 0..<abs(steps) { output.media(steps > 0 ? .volumeUp : .volumeDown) }
+            if dial!.axis != nil { stopRepeat(); pendingVolume = nil }
+            if dial!.axis == .pitch, steps != 0 { changeBrightness(steps) }
+            else { for _ in 0..<abs(steps) { output.media(steps > 0 ? .volumeUp : .volumeDown) } }
             return
         }
         guard touchpadOn, !screenMenu.isOpen, !keyboard.isOpen, !switcher.isOpen else { return }

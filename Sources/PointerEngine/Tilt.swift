@@ -14,26 +14,31 @@ public enum Tilt {
     }
 }
 
-/// The remote as a knob, while a button is held: one step for every few degrees of roll.
+/// The remote as two knobs, while a button is held: one step for every few degrees of roll, or of the nose going up.
+/// A hand never turns about one axis only, so whichever gets past its dead zone first is the one until the button is let go.
 public struct Dial {
-    static let deadZone = 10.0 * .pi / 180, step = 6.0 * .pi / 180
+    static let rollDeadZone = 10.0 * .pi / 180, pitchDeadZone = 12.0 * .pi / 180
+    static let rollStep = 6.0 * .pi / 180, pitchStep = 4.0 * .pi / 180   // a wrist tilts less far than it rolls
 
     private var start: AirMouse.Vector?, offset = 0.0, done = 0.0
-    /// Turned far enough to mean it. Turning back does not end it: only letting go does.
-    public private(set) var isTurning = false
+    /// Set once it has turned far enough to mean it. Turning back does not end it: only letting go does.
+    public private(set) var axis: Tilt.Axis?
 
     public init() {}
 
-    /// Steps since the last report, clockwise positive.
+    /// Steps about `axis` since the last report, clockwise and nose up positive.
     public mutating func motion(attitude q: AirMouse.Vector) -> Int {
         guard let start else { self.start = q; return 0 }
-        let angle = Tilt.angle(q, from: start, .roll)
-        if !isTurning {
-            guard abs(angle) > Self.deadZone else { return 0 }
-            isTurning = true
-            offset = angle > 0 ? Self.deadZone : -Self.deadZone
+        if axis == nil {
+            let roll = Tilt.angle(q, from: start, .roll) / Self.rollDeadZone, pitch = Tilt.angle(q, from: start, .pitch) / Self.pitchDeadZone
+            guard max(abs(roll), abs(pitch)) > 1 else { return 0 }
+            let isRoll = abs(roll) >= abs(pitch)
+            axis = isRoll ? .roll : .pitch
+            offset = isRoll ? (roll > 0 ? Self.rollDeadZone : -Self.rollDeadZone) : (pitch > 0 ? Self.pitchDeadZone : -Self.pitchDeadZone)
         }
-        let steps = ((angle - offset) / Self.step - done).rounded(.towardZero)   // a whole step back before it turns round
+        guard let axis else { return 0 }
+        let angle = Tilt.angle(q, from: start, axis)
+        let steps = ((angle - offset) / (axis == .roll ? Self.rollStep : Self.pitchStep) - done).rounded(.towardZero)   // a whole step back before it turns round
         done += steps
         return Int(steps)
     }
