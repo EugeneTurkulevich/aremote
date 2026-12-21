@@ -18,7 +18,7 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 | Menu | the profile's action, usually Escape | list of open apps (Cmd-Tab) |
 | TV | on-screen menu; pressed twice: previous app | Mission Control |
 | Siri | trackpad / remote mode; pressed twice: zoom everything on or off | turn the touchpad off or on |
-| Play/Pause | play or pause the active player; in trackpad mode Return, unless the profile has its own key | full screen |
+| Play/Pause | play or pause the active player; in trackpad mode Spotify or Music if one is playing or paused, otherwise Return, unless the profile has its own action | full screen |
 | Volume | volume; switches Spaces in Mission Control, moves through the menu and the app list | repeat |
 
 **On-screen menu:** swipe or use the volume buttons to move, Play or click to select, Menu to go back, TV to close. On “Sound” and “Brightness”, swipe left or right to change the value. The menu has media, open apps, the keyboard, sound output, display brightness, files, sleep and closing a window. When the screen is wide enough, the menu moves to the left and a picture of the remote takes the rest of the width: beside each button it says what the button does in both modes, for a press, a double press and a long press, with the active app's profile.
@@ -99,7 +99,7 @@ It takes priority over the built-in profiles, which still cover the apps it does
 - **`mode`**: `trackpad` or `remote`.
 - **`fullScreenMode`**: the mode while the app's full-screen window is in front; without it, the same as `mode`.
 - **`freeSwipes`**: `true` lets swipes left and right count anywhere on the touchpad and at once in remote mode, one step for each touch, and makes a light tap at the left or right quarter do the same as a click there; for turning photos or pages.
-- **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`, and `selectLeft` and `selectRight` for a click at the left or right quarter of the touchpad. Anything missing comes from the default profile; a click at the edges that no profile names does what `select` does. In trackpad mode `playPause` is Return unless the app's own profile names it.
+- **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`, and `selectLeft` and `selectRight` for a click at the left or right quarter of the touchpad. Anything missing comes from the default profile; a click at the edges that no profile names does what `select` does. In trackpad mode `playPause` is `music` unless the app's own profile names it.
 - **`trackpadActions`**, **`remoteActions`**: the same inputs, only in that mode, before `actions`. On YouTube, Netflix and Google Photos, Menu goes back (`key:cmd+[`) in a window, in trackpad mode. On the full screen it stays Escape for the video sites, which leaves it, and in Google Photos it goes back and leaves it (`leavefullscreen`); in Apple TV it closes the window a film plays in (`closeplayer`), but not the library.
 
 | Action | Meaning |
@@ -109,6 +109,7 @@ It takes priority over the built-in profiles, which still cover the apps it does
 | `player:playPause` | a command to the active player, Music or Spotify (`playPause`, `next`, `previous`) |
 | `fullscreen` | enter or leave full screen in the active window |
 | `leavefullscreen` | Escape, then leave full screen if the window is still in it |
+| `music` | play or pause Spotify or Music, whichever is playing or was paused; Return when there is nothing to play |
 | `none` | nothing |
 | `click` | a left click where the cursor is |
 | `closeplayer` | close the window in front if it has no title, as a player's window; Escape otherwise |

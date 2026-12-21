@@ -111,6 +111,10 @@ final class EventOutput {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                 if !FullScreen.leave() { logger.error("could not leave the full screen") }
             }
+        case .music:
+            player.toggleMusic { [weak self] found in
+                if !found { self?.perform(Action("key:return")!, app: app) }
+            }
         case let .media(key): media(key)
         case let .player(key):
             player.send(key, to: app) { [weak self] sent in

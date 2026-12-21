@@ -26,7 +26,7 @@ public struct Profile: Codable {
     func actions(in mode: Mode) -> [String: Action] { (mode == .trackpad ? trackpadActions : remoteActions) ?? [:] }
 
     /// The app's own profile first, then the default one; in each, what is set for the mode comes before the rest.
-    /// So the default one may let Play confirm in trackpad mode, while a video site keeps its own play key.
+    /// So the default one may let Play control the music in trackpad mode, while a video site keeps its own play key.
     public func action(_ input: Input, in mode: Mode) -> Action {
         let key = input.rawValue
         return actions(in: mode)[key] ?? actions[key] ?? Self.fallback.actions(in: mode)[key] ?? Self.fallback.actions[key]
@@ -73,12 +73,13 @@ public struct Profile: Codable {
             && (remoteActions ?? [:]) == (other.remoteActions ?? [:])
     }
 
-    /// In trackpad mode Play confirms, like Return: a video site or a presentation names its own play key.
+    /// In trackpad mode Play is for the music in the background, and confirms, like Return, when there is none:
+    /// a video site or a presentation names its own play key.
     public static let fallback = Profile("Default", [], .trackpad, [
         .up: "key:up", .down: "key:down", .left: "key:left", .right: "key:right",
         .select: "key:return", .menu: "key:escape", .playPause: "media:playPause",
         .fullScreen: "fullscreen",
-    ], trackpad: [.playPause: "key:return"])
+    ], trackpad: [.playPause: "music"])
 
     public static let builtIn = [
         // A click at the edges: the media keys, which go back to the start first, like the keys of the keyboard.

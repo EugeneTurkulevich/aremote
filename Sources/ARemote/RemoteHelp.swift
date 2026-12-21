@@ -103,6 +103,7 @@ struct RemoteHelp {
         case .closePlayer: return tr("close the player window, Esc elsewhere")
         case .fullScreen: return tr("full screen")
         case .leaveFullScreen: return tr("back and out of the full screen")
+        case .music: return tr("play or pause the music; Return when there is none")
         case let .media(key), let .player(key):
             switch key {
             case .volumeUp: return tr("louder")

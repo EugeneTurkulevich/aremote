@@ -6,6 +6,7 @@ public enum Action: Equatable {
     case closePlayer  // the window in focus if it has no title, as a player's window, and is not on the full screen; Escape otherwise
     case fullScreen   // of the active window
     case leaveFullScreen   // Escape, so the app goes back, then the window leaves the full screen
+    case music        // play or pause Spotify or Music, whichever has something playing or paused; Return when neither has
     case media(MediaKey)
     case player(MediaKey)
     case key(Key, Set<Modifier>)
@@ -44,6 +45,7 @@ public enum Action: Equatable {
         if text == "none" { self = .none; return }
         if text == "fullscreen" { self = .fullScreen; return }
         if text == "leavefullscreen" { self = .leaveFullScreen; return }
+        if text == "music" { self = .music; return }
         if text == "click" { self = .click; return }
         if text == "closeplayer" { self = .closePlayer; return }
         let parts = text.split(separator: ":", maxSplits: 1).map(String.init)
@@ -72,6 +74,7 @@ public enum Action: Equatable {
         case .closePlayer: "closeplayer"
         case .fullScreen: "fullscreen"
         case .leaveFullScreen: "leavefullscreen"
+        case .music: "music"
         case let .media(key): "media:\(key.rawValue)"
         case let .player(key): "player:\(key.rawValue)"
         case let .key(key, modifiers):

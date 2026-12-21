@@ -7,7 +7,7 @@ private func tempURL() -> URL {
 }
 
 @Test func actionTextRoundTrips() {
-    for text in ["none", "click", "closeplayer", "fullscreen", "leavefullscreen", "media:next", "player:playPause", "key:left", "key:cmd+alt+p"] { #expect(Action(text)?.text == text) }
+    for text in ["none", "click", "closeplayer", "fullscreen", "leavefullscreen", "music", "media:next", "player:playPause", "key:left", "key:cmd+alt+p"] { #expect(Action(text)?.text == text) }
     for text in ["", "key:", "key:foo+left", "key:cmd+", "media:boom", "player:volumeUp", "left"] { #expect(Action(text) == nil, "\(text)") }
 }
 
@@ -97,9 +97,9 @@ func brokenFileKeepsBuiltInProfiles(_ json: String) throws {
     #expect(keynote.action(.selectLeft) == keynote.action(.select))
 }
 
-@Test func playConfirmsInTrackpadModeUnlessTheProfileHasItsOwnKey() {
+@Test func playControlsTheMusicInTrackpadModeUnlessTheProfileHasItsOwnKey() {
     let store = ProfileStore(url: tempURL())
-    #expect(store.profile(for: "com.apple.finder").action(.playPause, in: .trackpad).text == "key:return")
+    #expect(store.profile(for: "com.apple.finder").action(.playPause, in: .trackpad).text == "music")
     #expect(store.profile(for: "com.apple.finder").action(.playPause, in: .remote).text == "media:playPause")
     #expect(store.profile(for: "x", site: "youtube.com").action(.playPause, in: .trackpad).text == "click")
     #expect(store.profile(for: "com.colliderli.iina").action(.playPause, in: .trackpad).text == "click")
