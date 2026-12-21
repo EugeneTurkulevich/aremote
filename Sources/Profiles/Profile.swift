@@ -35,6 +35,13 @@ public struct Profile: Codable {
             ?? input.standIn.map { action($0, in: mode) } ?? .none
     }
 
+    /// Whether tilting the remote may repeat left and right in remote mode: only where they are plain keys, as for seeking.
+    /// Not where they turn pages or change tracks: a tilt would skip many.
+    public var canTiltSeek: Bool {
+        guard freeSwipes != true, pointer != true else { return false }
+        return [Input.left, .right].allSatisfy { if case .key = action($0) { true } else { false } }
+    }
+
     /// In remote mode, where the profile's actions matter most.
     public func action(_ input: Input) -> Action { action(input, in: .remote) }
 

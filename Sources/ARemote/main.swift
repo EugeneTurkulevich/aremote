@@ -53,7 +53,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var dial: Dial?   // while a volume button is held
     /// With the dial a press does nothing at first: it may be the start of a turn. A short one counts on release.
     private var pendingVolume: Action.MediaKey?
-    private var tiltScroll = App.makeTiltScroll(), tiltSeek = App.makeTiltSeek(), crank = Crank(), seekRest = 0.0, hasSought = false
+    private var tiltScroll = TiltScroll(), tiltSeek = App.makeTiltSeek(), crank = Crank(), seekRest = 0.0, hasSought = false
     private var tiltGestures = UserDefaults.standard.bool(forKey: "tiltGestures") {
         didSet { UserDefaults.standard.set(tiltGestures, forKey: "tiltGestures") }
     }
@@ -102,7 +102,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         systemMenu.recentApps = { [unowned self] in recent }
         screenMenu.build = { [systemMenu] in systemMenu.root() }
         screenMenu.help = { [unowned self] in
-            RemoteHelp(profile: profile, mode: mode, touchpadOn: touchpadOn, zoomEverything: zoom.everything)
+            RemoteHelp(profile: profile, mode: mode, touchpadOn: touchpadOn, zoomEverything: zoom.everything,
+                       airMouse: airMouse, tiltGestures: tiltGestures)
         }
         screenMenu.onClose = { [unowned self] in stopRepeat(); resetGestures() }
         buttons.setSeize(true)
@@ -205,16 +206,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: air mouse and tilt gestures
 
-    /// Two resting fingers, nose up or down: points per second.
-    private static func makeTiltScroll() -> TiltRate { TiltRate(.pitch, fingers: 2, deadZone: 8, full: 40, slow: 60, fast: 3000) }
     /// One finger resting at the top, the remote rolled to a side: key presses per second.
     private static func makeTiltSeek() -> TiltRate { TiltRate(.roll, fingers: 1, deadZone: 12, full: 50, slow: 1.5, fast: 12) }
 
-    /// Seeking repeats the arrow keys of the profile. Not where they turn pages or change tracks: a tilt would skip many.
-    private var canTiltSeek: Bool {
-        guard tiltGestures, profile.freeSwipes != true, profile.pointer != true else { return false }
-        return [Profile.Input.left, .right].allSatisfy { if case .key = profile.action($0, in: mode) { true } else { false } }
-    }
+    private var canTiltSeek: Bool { tiltGestures && profile.canTiltSeek }
 
     /// Remote mode: the dot on the slides, or seeking from the top of the touchpad.
     private func followTilt(_ contacts: [PointerEngine.Contact]) {
@@ -255,10 +250,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 dot.show(at: output.cursor)   // it stays while the hand holds still
             }
         }
-        if tiltGestures, mode == .trackpad, let points = tiltScroll.motion(attitude: attitude, time: s.time) {
+        if tiltGestures, mode == .trackpad, let d = tiltScroll.motion(attitude: attitude, time: s.time) {
             zoom.remoteUsed()
             keepSensorsOn()
-            output.scroll(dx: 0, dy: points, asFinger: false)   // nose down: further down the page
+            output.scroll(dx: d.dx, dy: d.dy, asFinger: false)
         }
         guard mode == .remote, canTiltSeek else { return }
         let steps = crank.motion(attitude: attitude, rate: .init(s.rateX, s.rateY, s.rateZ), time: s.time)

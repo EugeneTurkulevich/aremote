@@ -83,3 +83,40 @@ public struct TiltRate {
         return (angle > 0 ? rate : -rate) * dt
     }
 }
+
+/// Two resting fingers and a tilt scroll the page: the nose up or down, or the remote rolled to a side.
+/// One direction at a time, so that a page read downwards does not slide sideways; level again, the other one is free.
+public struct TiltScroll {
+    private var vertical = TiltRate(.pitch, fingers: 2, deadZone: 8, full: 40, slow: 60, fast: 3000)     // points per second
+    private var horizontal = TiltRate(.roll, fingers: 2, deadZone: 12, full: 45, slow: 60, fast: 3000)
+    private var axis: Tilt.Axis?
+
+    /// Tilted at least once since the fingers came to rest.
+    public var isTilting: Bool { vertical.isTilting || horizontal.isTilting }
+
+    public init() {}
+
+    public mutating func reset() {
+        vertical.reset()
+        horizontal.reset()
+        axis = nil
+    }
+
+    public mutating func frame(_ contacts: [PointerEngine.Contact], time: Double) {
+        vertical.frame(contacts, time: time)
+        horizontal.frame(contacts, time: time)
+        if !vertical.isHeld { axis = nil }
+    }
+
+    /// How far the content moves, in points, y down: nose down shows what is below, a roll to the right what is on the right.
+    public mutating func motion(attitude q: AirMouse.Vector, time: Double) -> (dx: Double, dy: Double)? {
+        let v = vertical.motion(attitude: q, time: time), h = horizontal.motion(attitude: q, time: time)
+        if (axis == .pitch && v == nil) || (axis == .roll && h == nil) { axis = nil }
+        if axis == nil { axis = v != nil ? .pitch : h != nil ? .roll : nil }
+        switch axis {
+        case .pitch: return v.map { (0, $0) }
+        case .roll: return h.map { (-$0, 0) }
+        case nil: return nil
+        }
+    }
+}

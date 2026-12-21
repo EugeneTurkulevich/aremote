@@ -138,7 +138,7 @@ Off at first; turned on by “Tilt gestures” in either menu.
 - **Brightness:** hold a volume button and tilt the nose up (brighter) or down (darker). Whichever movement comes first, rolling or tilting, counts until the button is released. It is the brightness of the display with the cursor; most external ones cannot be changed.
 - **Seeking** (remote mode): rest a finger in the top quarter of the touchpad and roll the remote to a side; the further, the faster. It repeats the profile's left and right keys, so it is off where these change tracks or turn photos and slides.
 - **Seeking with circles** (remote mode): rest a finger below the top quarter and draw circles in the air with the remote: clockwise goes forward, counterclockwise back, a quarter of a turn for each step. It begins after about three quarters of a circle, so that a wave of the hand does nothing.
-- **Scrolling** (trackpad mode): rest two fingers and tilt the remote: nose down scrolls down, further is faster.
+- **Scrolling** (trackpad mode): rest two fingers and tilt the remote: nose down scrolls down, a roll to the right scrolls right, further is faster. One direction at a time: level the remote to change it.
 
 ## Diagnostics
 

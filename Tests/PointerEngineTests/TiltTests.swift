@@ -66,3 +66,25 @@ private func tilt(_ e: inout TiltRate, _ attitude: V, fingers: Int, slide: Doubl
     let free = tilt(&sliding, pitched(30), fingers: 2, slide: 0.02)
     #expect(free < 200 && !sliding.isTilting)
 }
+
+@Test func scrollGoesOneWayAtATime() {
+    var e = TiltScroll(), time = 1.0
+    func hold(_ q: V, _ seconds: Double) -> (x: Double, y: Double) {
+        var x = 0.0, y = 0.0
+        for _ in 0..<Int(seconds / 0.015) {
+            time += 0.015
+            e.frame([C(id: 1, x: 0.4, y: 0.5), C(id: 2, x: 0.6, y: 0.5)], time: time)
+            if let d = e.motion(attitude: q, time: time) { x += d.dx; y += d.dy }
+        }
+        return (x, y)
+    }
+    #expect(hold(V(0, 0, 0), 0.4) == (0, 0))
+    let down = hold(pitched(-25), 0.5)
+    #expect(down.x == 0 && down.y < -50)
+    // nose down and rolled as well: still only down
+    let both = hold(V(pitched(-25).x, rolled(30).y, 0), 0.5)
+    #expect(both.x == 0 && both.y < -50)
+    #expect(hold(V(0, 0, 0), 0.1) == (0, 0))
+    let right = hold(rolled(30), 0.5)
+    #expect(right.x < -50 && right.y == 0)
+}

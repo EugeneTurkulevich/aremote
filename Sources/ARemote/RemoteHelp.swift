@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What each button of the remote does, in both modes, for the picture beside the on-screen menu.
 struct RemoteHelp {
-    enum Part { case surface, click, menu, tv, siri, playPause, volume }
+    enum Part { case surface, click, motion, menu, tv, siri, playPause, volume }
     enum Variant { case press, twice, hold }
 
     struct Line: Hashable {
@@ -16,16 +16,29 @@ struct RemoteHelp {
     let mode: Profile.Mode
     let profile: String
     let freeSwipes: Bool
-    let lines: [Part: [Line]]
+    private(set) var lines: [Part: [Line]]
 
-    init(profile: Profile, mode: Profile.Mode, touchpadOn: Bool, zoomEverything: Bool) {
+    init(profile: Profile, mode: Profile.Mode, touchpadOn: Bool, zoomEverything: Bool, airMouse: Bool, tiltGestures: Bool) {
         self.mode = mode
         self.profile = tr(profile.name)
         let free = profile.freeSwipes == true
         freeSwipes = free
         func action(_ input: Profile.Input) -> String { Self.describe(profile.action(input)) }
         let off = touchpadOn ? [] : [Line(text: tr("Turned off: hold Siri to turn it on"))]
+        // Moving the remote itself: only what is turned on.
+        var motion: [Line] = []
+        if touchpadOn {
+            if airMouse { motion.append(Line(mode: .trackpad, text: tr("Rest a finger and turn the remote: cursor"))) }
+            if tiltGestures { motion.append(Line(mode: .trackpad, text: tr("Rest two fingers, tilt any way: scroll"))) }
+            if airMouse, profile.pointer == true { motion.append(Line(mode: .remote, text: tr("Rest a finger and turn the remote: pointer"))) }
+            if tiltGestures, profile.canTiltSeek {
+                let keys = Self.pair(profile, .left, .right)
+                motion.append(Line(mode: .remote, text: tr("Rest a finger at the top, roll to a side: %@", keys)))
+                motion.append(Line(mode: .remote, text: tr("Rest a finger lower, draw circles: %@", keys)))
+            }
+        }
         lines = [
+            .motion: motion,
             .surface: off + [
                 Line(mode: .trackpad, text: tr("One finger: cursor, two fingers: scroll")),
                 Line(mode: .remote, text: free ? tr("Swipes up and down: rest the finger for a moment first") : tr("Swipes: rest the finger for a moment first")),
@@ -71,10 +84,22 @@ struct RemoteHelp {
             ],
             .volume: [
                 Line(text: tr("Louder or quieter; hold to repeat")),
+            ] + (tiltGestures ? [
+                Line(variant: .hold, text: tr("and roll the remote: volume")),
+                Line(variant: .hold, text: tr("and nose ↑ or ↓: brightness")),
+            ] : []) + [
                 Line(text: tr("In the menu and the app list: move")),
                 Line(text: tr("In Mission Control: switch Spaces")),
             ],
         ]
+    }
+
+    /// On a narrow screen the texts wrap, and with the gestures they no longer fit: the other mode is left out there.
+    func fitted(to width: Double) -> RemoteHelp {
+        guard width < 900, lines[.motion]?.isEmpty == false else { return self }
+        var short = self
+        short.lines = lines.mapValues { $0.filter { $0.mode == nil || $0.mode == mode } }
+        return short
     }
 
     private static func name(_ mode: Profile.Mode) -> String { mode == .trackpad ? tr("trackpad") : tr("remote") }
@@ -90,7 +115,7 @@ struct RemoteHelp {
     private static func pair(_ p: Profile, _ a: Profile.Input, _ b: Profile.Input) -> String {
         let (x, y) = (p.action(a), p.action(b))
         if case let .key(k1, m1) = x, case let .key(k2, m2) = y, m1.isEmpty, m2.isEmpty, k1.name == a.rawValue, k2.name == b.rawValue {
-            return tr("arrow keys %@", glyph(k1.name) + " " + glyph(k2.name))
+            return tr("arrow keys %@", glyph(k1.name) + "\u{A0}" + glyph(k2.name))   // kept on one line
         }
         return describe(x) + " / " + describe(y)
     }
@@ -166,9 +191,10 @@ struct RemoteHelpView: View {
             ]
             let right: [(RemoteHelp.Part, String, CGPoint)] = [
                 (.click, tr("Touchpad click"), CGPoint(x: cx + width * 0.25, y: touchY)),
+                (.motion, tr("Moving the remote"), CGPoint(x: cx + width * 0.1, y: top + height * 0.29)),
                 (.tv, "TV", CGPoint(x: rx, y: rows[0])),
                 (.volume, tr("Volume"), CGPoint(x: rx, y: (rows[1] + rows[2]) / 2)),
-            ]
+            ].filter { help.lines[$0.0]?.isEmpty == false }
             // Opposite its button where there is room, moved apart where labels would overlap.
             let leftY = Self.spread(left.map { ($0.2.y, measure($0.0, labelWidth, font)) }, from: Self.header + 6, to: h - 12)
             let rightY = Self.spread(right.map { ($0.2.y, measure($0.0, labelWidth, font)) }, from: Self.header + 6, to: h - 12)
@@ -344,14 +370,15 @@ struct RemoteHelpView: View {
 }
 
 /// Draws the picture to a PNG, to check it without the remote:
-/// ARemote -renderHelp out.png [-renderProfile Music] [-renderMode remote] [-renderWidth 1240] [-renderTouchpadOff YES]
+/// ARemote -renderHelp out.png [-renderProfile Music] [-renderMode remote] [-renderWidth 1240] [-renderTouchpadOff YES] [-renderGestures YES]
 @MainActor func renderHelp(to path: String) {
     let d = UserDefaults.standard
     let profile = Profile.builtIn.first { $0.name == d.string(forKey: "renderProfile") } ?? .fallback
     let mode = d.string(forKey: "renderMode").flatMap(Profile.Mode.init) ?? profile.mode
-    let help = RemoteHelp(profile: profile, mode: mode, touchpadOn: !d.bool(forKey: "renderTouchpadOff"), zoomEverything: false)
+    let help = RemoteHelp(profile: profile, mode: mode, touchpadOn: !d.bool(forKey: "renderTouchpadOff"), zoomEverything: false,
+                          airMouse: d.bool(forKey: "renderGestures"), tiltGestures: d.bool(forKey: "renderGestures"))
     let width = d.double(forKey: "renderWidth") > 0 ? d.double(forKey: "renderWidth") : 1240
-    let view = RemoteHelpView(help: help)
+    let view = RemoteHelpView(help: help.fitted(to: width))
         .frame(width: width, height: 900).background(Color(white: 0.11)).environment(\.colorScheme, .dark)
     let renderer = ImageRenderer(content: view)
     renderer.scale = 1
