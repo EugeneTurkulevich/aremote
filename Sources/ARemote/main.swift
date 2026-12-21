@@ -33,6 +33,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static func overlaySwipe(step: Double) -> SwipeEngine {
         SwipeEngine { x in edge(x) == nil ? (step, 0) : (7, swipeHold) }
     }
+    private var fullScreenWatch: Timer?
     private var touchX: Double?   // where the finger is now, for a click
     private var siriPressed: DispatchWorkItem?   // Siri released once, waiting for a second press
     private var touchpadOn = (UserDefaults.standard.object(forKey: "touchpadOn") ?? UserDefaults.standard.object(forKey: "touchpadAtStart")) as? Bool ?? true {
@@ -252,7 +253,30 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func run(_ input: Profile.Input) {
         let action = profile.action(input)
         logger.notice("action \(input.rawValue, privacy: .public) -> \(action.text, privacy: .public) for \(self.frontID, privacy: .public)")
+        if mode == .remote, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier { watchFullScreenExit(pid) }
         output.perform(action, app: frontID)
+    }
+
+    /// Out of a full-screen window the cursor is wanted: for files, menus, another video. Whatever the remote did to leave
+    /// it (Escape, the full-screen key, the profile's own key), the window's Space goes away within the animation.
+    /// The mode is not kept for the app: the next time it comes to the front, its profile decides again.
+    private func watchFullScreenExit(_ pid: pid_t) {
+        guard FullScreen.window(of: pid) != nil else { return }
+        fullScreenWatch?.invalidate()
+        let until = Date() + 2
+        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] t in
+            guard let self, FullScreen.window(of: pid) == nil else {
+                if Date() > until { t.invalidate() }
+                return
+            }
+            t.invalidate()
+            if mode == .remote, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
+                logger.notice("left full screen, trackpad mode")
+                setMode(.trackpad)
+            }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        fullScreenWatch = t
     }
 
     /// The short action runs on release, the long one after half a second, without waiting for the release.

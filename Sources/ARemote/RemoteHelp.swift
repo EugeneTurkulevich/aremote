@@ -52,6 +52,7 @@ struct RemoteHelp {
             ],
             .siri: [
                 Line(text: tr("Trackpad or remote mode")),
+                Line(mode: .remote, text: tr("Leaving full screen with the remote: trackpad")),
                 Line(variant: .twice, text: zoomEverything ? tr("Zoom only dialogs and menus") : tr("Zoom everything")),
                 Line(variant: .hold, text: touchpadOn ? tr("Turn the touchpad off") : tr("Turn the touchpad on")),
             ],
@@ -237,22 +238,35 @@ struct RemoteHelpView: View {
 
     /// The height a label will take, without laying it out.
     private func measure(_ part: RemoteHelp.Part, _ width: Double, _ font: Double) -> Double {
-        func size(_ text: String, _ points: Double, _ weight: NSFont.Weight, width: Double = .greatestFiniteMagnitude) -> CGSize {
-            NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: points, weight: weight)])
-                .boundingRect(with: NSSize(width: max(20, width), height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]).size
-        }
-        var total = size("M", 16, .semibold).height
+        var total = Self.size("M", 16, .semibold).height
         for line in help.lines[part] ?? [] {
-            var room = width
-            if line.mode != nil { room -= 25 }
-            switch line.variant {
-            case .press: break
-            case .twice: room -= size(tr("twice"), 14, .medium).width + 21
-            case .hold: room -= size(tr("hold"), 14, .medium).width + 21
-            }
-            total += 4 + max(20, size(line.text, font, .regular, width: room).height.rounded(.up))
+            total += 4 + (Self.stacks(line, width, font)
+                ? 22 + 2 + Self.size(line.text, font, .regular, width: width).height.rounded(.up)
+                : max(20, Self.size(line.text, font, .regular, width: Self.room(line, width)).height.rounded(.up)))
         }
         return total
+    }
+
+    private static func size(_ text: String, _ points: Double, _ weight: NSFont.Weight, width: Double = .greatestFiniteMagnitude) -> CGSize {
+        NSAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: points, weight: weight)])
+            .boundingRect(with: NSSize(width: max(20, width), height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]).size
+    }
+
+    /// What is left for the text beside the mode icon and the badge.
+    private static func room(_ line: RemoteHelp.Line, _ width: Double) -> Double {
+        var room = width
+        if line.mode != nil { room -= 25 }
+        switch line.variant {
+        case .press: break
+        case .twice: room -= size(tr("twice"), 14, .medium).width + 21
+        case .hold: room -= size(tr("hold"), 14, .medium).width + 21
+        }
+        return room
+    }
+
+    /// Beside a badge a long text would shrink to a narrow column: it goes below the badge instead.
+    private static func stacks(_ line: RemoteHelp.Line, _ width: Double, _ font: Double) -> Bool {
+        line.variant != .press && size(line.text, font, .regular).width > room(line, width)
     }
 
     /// From the button across, then to its label, which may sit a little higher or lower.
@@ -271,14 +285,14 @@ struct RemoteHelpView: View {
     private func label(_ part: RemoteHelp.Part, _ title: String, leading: Bool, _ width: Double, _ font: Double) -> some View {
         VStack(alignment: leading ? .leading : .trailing, spacing: 4) {
             Text(title).font(.system(size: 16, weight: .semibold)).opacity(0.6)
-            ForEach(help.lines[part] ?? [], id: \.self) { line(in: $0, leading: leading, font) }
+            ForEach(help.lines[part] ?? [], id: \.self) { line(in: $0, leading: leading, width, font) }
         }
         .frame(width: width, alignment: leading ? .leading : .trailing)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func line(in line: RemoteHelp.Line, leading: Bool, _ font: Double) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
+    @ViewBuilder private func line(in line: RemoteHelp.Line, leading: Bool, _ width: Double, _ font: Double) -> some View {
+        let marks = HStack(spacing: 7) {
             if let mode = line.mode {
                 Image(systemName: mode == .trackpad ? "cursorarrow" : "appletvremote.gen4").font(.system(size: 15)).frame(width: 18)
             }
@@ -287,7 +301,14 @@ struct RemoteHelpView: View {
             case .twice: badge(tr("twice"))
             case .hold: badge(tr("hold"))
             }
-            Text(line.text).font(.system(size: font)).multilineTextAlignment(leading ? .leading : .trailing)
+        }
+        let text = Text(line.text).font(.system(size: font)).multilineTextAlignment(leading ? .leading : .trailing)
+        Group {
+            if Self.stacks(line, width, font) {
+                VStack(alignment: leading ? .leading : .trailing, spacing: 2) { marks; text }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 7) { marks; text }
+            }
         }
         .opacity(line.mode == nil || line.mode == help.mode ? 1 : 0.45)
     }

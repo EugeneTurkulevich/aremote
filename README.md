@@ -8,7 +8,7 @@ Tested only on macOS 27.3 with Apple silicon and an A1962 remote (Bluetooth `004
 
 ## Controls
 
-The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as arrow keys). The active app selects the mode, and Siri switches it by hand.
+The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as arrow keys). The active app selects the mode, and Siri switches it by hand. Leaving a full-screen window with the remote in remote mode (Menu, a long press of Play or the profile’s own key) switches to trackpad mode.
 
 | Button | Short press | Long press (0.5 s) |
 |---|---|---|
