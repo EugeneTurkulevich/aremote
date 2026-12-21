@@ -11,7 +11,7 @@ final class CursorHighlight {
     }
 
     private var fade: DispatchWorkItem?
-    private var shown = false
+    private var shown = false, isFading = false
     private let holder = PanelHolder {
         let p = makeClearPanel(level: .screenSaver)
         p.hasShadow = false
@@ -28,6 +28,7 @@ final class CursorHighlight {
         panel.setFrameOrigin(NSPoint(x: point.x - half, y: main.frame.maxY - point.y - half))
         if !shown {
             shown = true
+            isFading = false
             if !panel.isVisible { panel.alphaValue = 0 }
             panel.orderFrontRegardless()
             NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 1 }
@@ -43,10 +44,22 @@ final class CursorHighlight {
         fade = nil
         guard shown else { return }
         shown = false
+        isFading = true
         let panel = holder.panel
         NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; panel.animator().alphaValue = 0 }) { [weak self] in
-            if let self, !self.shown { panel.orderOut(nil) }   // a new touch may have come meanwhile
+            guard let self, !self.shown else { return }   // a new touch may have come meanwhile
+            isFading = false
+            panel.orderOut(nil)
         }
+    }
+
+    /// Without fading out.
+    func hideAtOnce() {
+        guard shown || isFading else { return }
+        fade?.cancel()
+        fade = nil
+        (shown, isFading) = (false, false)
+        holder.panel.orderOut(nil)
     }
 }
 

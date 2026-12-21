@@ -39,7 +39,7 @@ Off by default; turn it on with “Cinema mode for full-screen video” in the a
 
 ## Zoom for dialogs and menus
 
-Within a minute of using the remote, the screen zooms in by itself on file dialogs, on the menu bar and on menus, in any app. It follows the cursor and zooms out when the dialog or menu closes. At the desk, without the remote, nothing changes. “Zoom dialogs and menus” in the app's menu sets the level, from 1.25× to 2.5× (1.5× at first), or turns it off.
+Within a minute of using the remote, the screen zooms in by itself on file dialogs, on the menu bar and on menus, in any app. It follows the cursor and zooms out when the dialog or menu closes. At the desk, without the remote, nothing changes. As soon as the Mac's own keyboard, trackpad or a mouse is used, the zoom and the cursor spotlight go off at once, until the remote is used again. “Zoom dialogs and menus” in the app's menu sets the level, from 1.25× to 2.5× (1.5× at first), or turns it off.
 
 To enlarge the whole screen, press Siri twice or check “Zoom everything in trackpad mode” in the app's menu. It works in trackpad mode while the remote is in use; in remote mode, and 15 seconds after the remote was last used, only dialogs and menus are enlarged. The choice is kept after a restart.
 

@@ -58,6 +58,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
     private var repeatTimer: Timer?
     private var canPost = false
+    private let macInput = MacInput()
 
     func applicationDidFinishLaunching(_: Notification) {
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -113,6 +114,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         output.knownPosition = { [zoom] in zoom.position }
         zoom.repeatPosition = { [output] in _ = output.move(dx: 0, dy: 0) }
         zoom.start()
+        // Somebody is back at the Mac itself: what helps from a sofa is in the way there. The next touch of the remote brings it back.
+        macInput.onUse = { [highlight, zoom] in
+            highlight.hideAtOnce()
+            zoom.remoteLeft()
+        }
     }
 
     func applicationWillTerminate(_: Notification) { cinema.stop(); zoom.stop(); switcher.cancel(); output.releaseAll() }
@@ -617,6 +623,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let self else { return }
             if works {
                 canPost = true
+                if !macInput.start() { logger.error("cannot notice the Mac's own keyboard and trackpad") }
                 logger.notice("posting works, trusted=\(AXIsProcessTrusted()) post=\(CGPreflightPostEventAccess())")
             } else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.waitForPermission() }

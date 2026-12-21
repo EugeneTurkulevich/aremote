@@ -45,16 +45,24 @@ final class ScreenZoom {
         if UserDefaults.standard.bool(forKey: Self.leftOn) { reset() }
     }
 
+    /// The Mac's own keyboard or trackpad is in use now: no zoom until the remote is used again.
+    func remoteLeft() {
+        lastUse = .distantPast
+        guard isOn || animation != nil else { return }   // called for every move of a mouse
+        logger.notice("zoom: off, the Mac itself is in use")
+        stop()
+    }
+
     /// Ends the zoom at once.
     func stop() {
         watch?.invalidate()
         watch = nil
-        animation?.invalidate()
-        animation = nil
         if factor != 1 {
             reset()
-            repeatPosition()
+            repeatPosition()   // before the animation goes: until then we know where the cursor is
         }
+        animation?.invalidate()
+        animation = nil
         isOn = false
         goal = 1
     }
