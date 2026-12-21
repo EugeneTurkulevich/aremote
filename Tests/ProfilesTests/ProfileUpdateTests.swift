@@ -67,10 +67,10 @@ private func update(_ mine: Profile, from old: Profile, to new: Profile) -> Prof
         "\(p.name) \(p.version ?? 0) " + SHA256.hash(data: try encoder.encode(p)).prefix(4).map { String(format: "%02x", $0) }.joined()
     }
     let known = [
-        "Video 2 1bad1750",
+        "Video 3 369e03e5",
         "Music 2 8115ed61",
-        "YouTube 1 c329fee7",
-        "Netflix 1 2f24a8d2",
+        "YouTube 2 7e4e796a",
+        "Netflix 2 c4373a02",
         "YouTube Music 1 61d496a1",
         "Presentation 1 bda092b1",
     ]

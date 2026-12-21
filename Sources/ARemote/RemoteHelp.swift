@@ -52,7 +52,9 @@ struct RemoteHelp {
             ],
             .siri: [
                 Line(text: tr("Trackpad or remote mode")),
-                Line(mode: .remote, text: tr("Leaving full screen with the remote: trackpad")),
+            ] + (profile.mode(fullScreen: true) == profile.mode ? [] : [
+                Line(text: tr("This app: %@ in a window, %@ on the full screen", Self.name(profile.mode), Self.name(profile.mode(fullScreen: true)))),
+            ]) + [
                 Line(variant: .twice, text: zoomEverything ? tr("Zoom only dialogs and menus") : tr("Zoom everything")),
                 Line(variant: .hold, text: touchpadOn ? tr("Turn the touchpad off") : tr("Turn the touchpad on")),
             ],
@@ -67,6 +69,8 @@ struct RemoteHelp {
             ],
         ]
     }
+
+    private static func name(_ mode: Profile.Mode) -> String { mode == .trackpad ? tr("trackpad") : tr("remote") }
 
     /// One line when both modes do the same, one for each mode otherwise.
     private static func byMode(_ p: Profile, _ input: Profile.Input) -> [Line] {

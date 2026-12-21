@@ -34,7 +34,6 @@
 "In Mission Control: switch Spaces" = "У Mission Control: перемикає простори";
 "key %@" = "клавіша %@";
 "Keyboard" = "Клавіатура";
-"Leaving full screen with the remote: trackpad" = "Вихід пультом із повного екрана: трекпад";
 "List of open apps" = "Список відкритих програм";
 "Loading… If macOS asks for permission, close the menu with TV and answer." = "Завантаження… Якщо macOS питає дозвіл, закрийте меню кнопкою TV і дайте відповідь.";
 "Lock" = "Заблокувати";
@@ -73,6 +72,7 @@
 "Put the Mac to sleep" = "Приспати Mac";
 "quieter" = "тихіше";
 "Quit" = "Вийти";
+"remote" = "пульт";
 "Remote touchpad" = "Тачпад пульта";
 "Remote: %@" = "Пульт: %@";
 "Sleep and lock" = "Сон і блокування";
@@ -88,12 +88,14 @@
 "The remote is asleep: press any button" = "Пульт спить: натисніть будь-яку кнопку";
 "The remote is connected" = "Пульт підключено";
 "the remote wakes it" = "будить пульт";
+"This app: %@ in a window, %@ on the full screen" = "Ця програма: у вікні %@, на весь екран %@";
 "This menu" = "Це меню";
 "Touchpad" = "Тачпад";
 "Touchpad click" = "Натиск тачпада";
 "Touchpad off" = "Тачпад вимкнено";
 "Touchpad on" = "Тачпад увімкнено";
 "Trackpad" = "Трекпад";
+"trackpad" = "трекпад";
 "Trackpad or remote mode" = "Режим трекпад чи пульт";
 "Turn the display off" = "Вимкнути екран";
 "Turn the touchpad off" = "Вимкнути тачпад";

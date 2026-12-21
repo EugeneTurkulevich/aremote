@@ -14,7 +14,7 @@ private func tempURL() -> URL {
 @Test func missingActionsFallBack() {
     let store = ProfileStore(url: tempURL())
     let video = store.profile(for: "com.colliderli.iina")
-    #expect(video.mode == .remote)
+    #expect(video.mode(fullScreen: true) == .remote)
     #expect(video.action(.select).text == "key:space")
     #expect(video.action(.left).text == "key:left")
     #expect(store.profile(for: "com.example.unknown").mode == .trackpad)
@@ -104,4 +104,22 @@ func brokenFileKeepsBuiltInProfiles(_ json: String) throws {
     #expect(store.profile(for: "x", site: "youtube.com").action(.playPause, in: .trackpad).text == "key:k")
     #expect(store.profile(for: "com.colliderli.iina").action(.playPause, in: .trackpad).text == "key:space")
     #expect(store.profile(for: "com.apple.finder").action(.menu, in: .trackpad).text == "key:escape")
+}
+
+@Test func videoTakesTheRemoteOnlyOnTheWholeScreen() {
+    let store = ProfileStore(url: tempURL())
+    let iina = store.profile(for: "com.colliderli.iina")
+    #expect(iina.mode(fullScreen: false) == .trackpad && iina.mode(fullScreen: true) == .remote)
+    let netflix = store.profile(for: "x", site: "netflix.com")
+    #expect(netflix.mode(fullScreen: true) == .remote)
+    let spotify = store.profile(for: "com.spotify.client")
+    #expect(spotify.mode(fullScreen: false) == .remote && spotify.mode(fullScreen: true) == .remote)
+}
+
+@Test func aFullScreenModeIsReadFromTheFile() throws {
+    let json = #"[{"name": "Mine", "apps": ["a"], "mode": "trackpad", "fullScreenMode": "remote", "actions": {}}]"#
+    let p = try JSONDecoder().decode([Profile].self, from: Data(json.utf8))[0]
+    #expect(p.mode(fullScreen: true) == .remote)
+    let plain = try JSONDecoder().decode([Profile].self, from: Data(#"[{"name": "M", "apps": [], "mode": "remote", "actions": {}}]"#.utf8))[0]
+    #expect(plain.fullScreenMode == nil && plain.mode(fullScreen: true) == .remote)
 }

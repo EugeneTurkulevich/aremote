@@ -21,7 +21,9 @@ enum ProfileUpdate {
             }
             let removed = Set(old.apps).subtracting(mine.apps), added = mine.apps.filter { !old.apps.contains($0) && !new.apps.contains($0) }
             return accept(Profile(name: mine.name, version: newVersion, apps: new.apps.filter { !removed.contains($0) } + added,
-                                  mode: mine.mode != old.mode ? mine.mode : new.mode, actions: actions))
+                                  mode: mine.mode != old.mode ? mine.mode : new.mode,
+                                  fullScreenMode: mine.fullScreenMode != old.fullScreenMode ? mine.fullScreenMode : new.fullScreenMode,
+                                  actions: actions))
         }
         return (merged, base, updated)
     }

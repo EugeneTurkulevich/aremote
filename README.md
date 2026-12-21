@@ -8,7 +8,7 @@ Tested only on macOS 27.3 with Apple silicon and an A1962 remote (Bluetooth `004
 
 ## Controls
 
-The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as arrow keys). The active app selects the mode, and Siri switches it by hand. Leaving a full-screen window with the remote in remote mode (Menu, a long press of Play or the profile’s own key) switches to trackpad mode.
+The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as arrow keys). The active app selects the mode, and Siri switches it by hand. A profile may want another mode while the app's full-screen window is in front: video players (IINA, QuickTime, Apple TV, YouTube, Netflix) are in trackpad mode in a window, to pick a file or an episode, and switch to remote mode on the full screen and back when it ends, however that happens. A mode chosen with Siri is kept for the app until ARemote quits, separately in a window and on the full screen.
 
 | Button | Short press | Long press (0.5 s) |
 |---|---|---|
@@ -83,7 +83,8 @@ It takes priority over the built-in profiles, which still cover the apps it does
   {
     "name": "Video",
     "apps": ["com.colliderli.iina", "site:netflix.com"],
-    "mode": "remote",
+    "mode": "trackpad",
+    "fullScreenMode": "remote",
     "actions": {
       "select": "key:space",
       "playPause": "key:space",
@@ -96,6 +97,7 @@ It takes priority over the built-in profiles, which still cover the apps it does
 - **`version`**: only in copies of built-in profiles. When ARemote brings a newer built-in profile, the copy is updated, but everything you have changed stays yours. The file as it was before goes to `profiles.previous.json`. Remove `version` from a changed profile and it will never be updated.
 - **`apps`**: a bundle ID, or `site:address` for Safari and Chrome web apps.
 - **`mode`**: `trackpad` or `remote`.
+- **`fullScreenMode`**: the mode while the app's full-screen window is in front; without it, the same as `mode`.
 - **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`, and `selectLeft` and `selectRight` for a click at the left or right quarter of the touchpad. Anything missing comes from the default profile; a click at the edges that no profile names does what `select` does. In trackpad mode `playPause` is Return unless the app's own profile names it.
 
 | Action | Meaning |

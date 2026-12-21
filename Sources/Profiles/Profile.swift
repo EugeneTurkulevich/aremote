@@ -13,6 +13,7 @@ public struct Profile: Codable {
     public let version: Int?
     public let apps: [String]              // bundle IDs, or "site:netflix.com" for web apps
     public let mode: Mode                  // chosen when the app comes to the front
+    public let fullScreenMode: Mode?       // while its full-screen window is in front; nil: the same as `mode`
     public let actions: [String: Action]   // Input name -> action; anything missing uses the fallback
 
     public func action(_ input: Input) -> Action {
@@ -27,22 +28,26 @@ public struct Profile: Codable {
         return action(input)
     }
 
-    init(name: String, version: Int?, apps: [String], mode: Mode, actions: [String: Action]) {
+    init(name: String, version: Int?, apps: [String], mode: Mode, fullScreenMode: Mode? = nil, actions: [String: Action]) {
         self.name = name
         self.version = version
         self.apps = apps
         self.mode = mode
+        self.fullScreenMode = fullScreenMode
         self.actions = actions
     }
 
-    private init(_ name: String, v version: Int? = nil, _ apps: [String], _ mode: Mode, _ actions: [Input: String]) {
-        self.init(name: name, version: version, apps: apps, mode: mode,
+    private init(_ name: String, v version: Int? = nil, _ apps: [String], _ mode: Mode, fullScreen: Mode? = nil, _ actions: [Input: String]) {
+        self.init(name: name, version: version, apps: apps, mode: mode, fullScreenMode: fullScreen,
                   actions: Dictionary(uniqueKeysWithValues: actions.map { ($0.rawValue, Action($1)!) }))
     }
 
+    public func mode(fullScreen: Bool) -> Mode { fullScreen ? fullScreenMode ?? mode : mode }
+
     /// Versions are not compared.
     func hasSameContent(as other: Profile) -> Bool {
-        name == other.name && Set(apps) == Set(other.apps) && mode == other.mode && actions == other.actions
+        name == other.name && Set(apps) == Set(other.apps) && mode == other.mode && fullScreenMode == other.fullScreenMode
+            && actions == other.actions
     }
 
     public static let fallback = Profile("Default", [], .trackpad, [
@@ -53,15 +58,16 @@ public struct Profile: Codable {
 
     public static let builtIn = [
         // A click at the edges: the media keys, which go back to the start first, like the keys of the keyboard.
-        Profile("Video", v: 2, ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"], .remote,
+        // Video: the cursor in a window, to pick a file or an episode; the remote while it plays on the whole screen.
+        Profile("Video", v: 3, ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"], .trackpad, fullScreen: .remote,
                 [.select: "key:space", .playPause: "key:space", .selectLeft: "media:previous", .selectRight: "media:next"]),
         Profile("Music", v: 2, ["com.apple.Music", "com.spotify.client"], .remote,
                 [.left: "player:previous", .right: "player:next", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "player:playPause", .playPause: "player:playPause", .selectLeft: "media:previous", .selectRight: "media:next"]),
         // Web apps. They cannot be scripted, so use the sites' own shortcuts.
-        Profile("YouTube", v: 1, ["site:youtube.com"], .trackpad,
+        Profile("YouTube", v: 2, ["site:youtube.com"], .trackpad, fullScreen: .remote,
                 [.select: "key:k", .playPause: "key:k", .fullScreen: "key:f"]),
-        Profile("Netflix", v: 1, ["site:netflix.com"], .trackpad,
+        Profile("Netflix", v: 2, ["site:netflix.com"], .trackpad, fullScreen: .remote,
                 [.select: "key:space", .playPause: "key:space", .fullScreen: "key:f"]),
         Profile("YouTube Music", v: 1, ["site:music.youtube.com"], .trackpad,
                 [.left: "key:k", .right: "key:j", .up: "media:volumeUp", .down: "media:volumeDown",

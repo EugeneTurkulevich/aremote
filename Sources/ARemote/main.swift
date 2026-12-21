@@ -33,7 +33,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static func overlaySwipe(step: Double) -> SwipeEngine {
         SwipeEngine { x in edge(x) == nil ? (step, 0) : (7, swipeHold) }
     }
-    private var fullScreenWatch: Timer?
+    private var isFullScreen = false   // the active app's full-screen window is in front
     private var touchX: Double?   // where the finger is now, for a click
     private var fingers = 0   // on the touchpad now: a click with two is a right click, like on a Mac
     private var clickedButton = CGMouseButton.left   // released with the touchpad, whatever the fingers do meanwhile
@@ -47,7 +47,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var engine = PointerEngine(), swipe = SwipeEngine(hold: App.swipeHold)
     private var mode = Profile.Mode.trackpad
     private var profile = Profile.fallback
-    private var chosenModes: [String: Profile.Mode] = [:]   // set by hand, kept per app until quit
+    private var chosenModes: [String: Profile.Mode] = [:]   // set by hand, kept per app and full screen until quit
     private var frontID = "", frontSite: String?
     private var lastButton = Date.distantPast
     private var item: NSStatusItem!
@@ -89,6 +89,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated),
                                                           name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(spaceChanged),
+                                                          name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         activate(NSWorkspace.shared.frontmostApplication)
 
         let trusted = AXIsProcessTrusted()
@@ -254,30 +256,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func run(_ input: Profile.Input) {
         let action = profile.action(input, in: mode)
         logger.notice("action \(input.rawValue, privacy: .public) -> \(action.text, privacy: .public) for \(self.frontID, privacy: .public)")
-        if mode == .remote, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier { watchFullScreenExit(pid) }
         output.perform(action, app: frontID)
-    }
-
-    /// Out of a full-screen window the cursor is wanted: for files, menus, another video. Whatever the remote did to leave
-    /// it (Escape, the full-screen key, the profile's own key), the window's Space goes away within the animation.
-    /// The mode is not kept for the app: the next time it comes to the front, its profile decides again.
-    private func watchFullScreenExit(_ pid: pid_t) {
-        guard FullScreen.window(of: pid) != nil else { return }
-        fullScreenWatch?.invalidate()
-        let until = Date() + 2
-        let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] t in
-            guard let self, FullScreen.window(of: pid) == nil else {
-                if Date() > until { t.invalidate() }
-                return
-            }
-            t.invalidate()
-            if mode == .remote, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
-                logger.notice("left full screen, trackpad mode")
-                setMode(.trackpad)
-            }
-        }
-        RunLoop.main.add(t, forMode: .common)
-        fullScreenWatch = t
     }
 
     /// The short action runs on release, the long one after half a second, without waiting for the release.
@@ -403,12 +382,35 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             reportedUpdate = store.updated
             logger.notice("profiles brought up to date: \(self.reportedUpdate, privacy: .public)")
         }
-        setMode(chosenModes[frontID] ?? profile.mode)
+        isFullScreen = Self.fullScreenInFront()
+        setMode(chosenModes[modeKey] ?? profile.mode(fullScreen: isFullScreen))
+    }
+
+    /// A mode chosen by hand belongs to the app in a window, or to it on the whole screen.
+    private var modeKey: String { frontID + (isFullScreen ? " full screen" : "") }
+
+    private static func fullScreenInFront() -> Bool {
+        NSWorkspace.shared.frontmostApplication.map { FullScreen.isShowing($0.processIdentifier) } ?? false
+    }
+
+    /// However the app went to full screen or out of it: a key, a double click, the remote.
+    @objc private func spaceChanged() {
+        updateFullScreen()
+        // The notification may come before the Space itself has changed.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [weak self] in self?.updateFullScreen() }
+    }
+
+    private func updateFullScreen() {
+        let now = Self.fullScreenInFront()
+        guard now != isFullScreen else { return }
+        isFullScreen = now
+        logger.notice("full screen \(now) for \(self.frontID, privacy: .public)")
+        setMode(chosenModes[modeKey] ?? profile.mode(fullScreen: now))
     }
 
     private func toggleMode() {
         let new: Profile.Mode = mode == .trackpad ? .remote : .trackpad
-        chosenModes[frontID] = new
+        chosenModes[modeKey] = new
         setMode(new)
     }
 
@@ -501,7 +503,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func chooseMode(_ sender: NSMenuItem) {
         guard let new = (sender.representedObject as? String).flatMap(Profile.Mode.init) else { return }
-        chosenModes[frontID] = new
+        chosenModes[modeKey] = new
         setMode(new)
     }
 
