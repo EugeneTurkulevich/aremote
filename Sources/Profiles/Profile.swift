@@ -98,6 +98,9 @@ public struct Profile: Codable {
                 [.select: "key:k", .playPause: "key:k", .fullScreen: "key:f"], trackpad: [.menu: "key:cmd+[", .playPause: "click"]),
         Profile("Netflix", v: 4, ["site:netflix.com"], .trackpad, fullScreen: .remote,
                 [.select: "key:space", .playPause: "key:space", .fullScreen: "key:f"], trackpad: [.menu: "key:cmd+[", .playPause: "click"]),
+        // The cursor to pick a photo in a window; on the full screen the arrows turn the photos and Space plays a video.
+        Profile("Google Photos", v: 1, ["site:photos.google.com"], .trackpad, fullScreen: .remote,
+                [.select: "key:space", .playPause: "key:space"], trackpad: [.menu: "key:cmd+[", .playPause: "click"]),
         Profile("YouTube Music", v: 1, ["site:music.youtube.com"], .trackpad,
                 [.left: "key:k", .right: "key:j", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "key:space", .playPause: "key:space"]),

@@ -8,7 +8,7 @@ Tested only on macOS 27.3 with Apple silicon and an A1962 remote (Bluetooth `004
 
 ## Controls
 
-The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as arrow keys). The active app selects the mode, and Siri switches it by hand. A profile may want another mode while the app's full-screen window is in front: video players (IINA, QuickTime, Apple TV, YouTube, Netflix) are in trackpad mode in a window, to pick a file or an episode, and switch to remote mode on the full screen and back when it ends, however that happens. A mode chosen with Siri is kept for the app until ARemote quits, separately in a window and on the full screen.
+The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as arrow keys). The active app selects the mode, and Siri switches it by hand. A profile may want another mode while the app's full-screen window is in front: video players (IINA, QuickTime, Apple TV, YouTube, Netflix) and Google Photos are in trackpad mode in a window, to pick a file, an episode or a photo, and switch to remote mode on the full screen and back when it ends, however that happens. A mode chosen with Siri is kept for the app until ARemote quits, separately in a window and on the full screen.
 
 | Button | Short press | Long press (0.5 s) |
 |---|---|---|
@@ -72,7 +72,7 @@ The first permission is broad: an app that has it can control every other app. W
 
 ## App profiles
 
-There are built-in profiles for IINA, QuickTime, Apple TV, Music, Spotify, Keynote, YouTube, YouTube Music and Netflix. Add your own with “Edit profiles…”. The file is here:
+There are built-in profiles for IINA, QuickTime, Apple TV, Music, Spotify, Keynote, YouTube, YouTube Music, Netflix and Google Photos. Add your own with “Edit profiles…”. The file is here:
 
 `~/Library/Application Support/ARemote/profiles.json`
 
@@ -99,7 +99,7 @@ It takes priority over the built-in profiles, which still cover the apps it does
 - **`mode`**: `trackpad` or `remote`.
 - **`fullScreenMode`**: the mode while the app's full-screen window is in front; without it, the same as `mode`.
 - **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`, and `selectLeft` and `selectRight` for a click at the left or right quarter of the touchpad. Anything missing comes from the default profile; a click at the edges that no profile names does what `select` does. In trackpad mode `playPause` is Return unless the app's own profile names it.
-- **`trackpadActions`**, **`remoteActions`**: the same inputs, only in that mode, before `actions`. On YouTube and Netflix, Menu goes back (`key:cmd+[`) in a window, in trackpad mode, and stays Escape on the full screen, which leaves it; in Apple TV it closes the window a film plays in (`closeplayer`), but not the library.
+- **`trackpadActions`**, **`remoteActions`**: the same inputs, only in that mode, before `actions`. On YouTube, Netflix and Google Photos, Menu goes back (`key:cmd+[`) in a window, in trackpad mode, and stays Escape on the full screen, which leaves it; in Apple TV it closes the window a film plays in (`closeplayer`), but not the library.
 
 | Action | Meaning |
 |---|---|

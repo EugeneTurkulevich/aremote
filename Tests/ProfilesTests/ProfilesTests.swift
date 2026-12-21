@@ -136,6 +136,14 @@ func brokenFileKeepsBuiltInProfiles(_ json: String) throws {
     #expect(youtube.action(.playPause, in: .remote).text == "key:k")
 }
 
+@Test func googlePhotosTakesTheRemoteOnTheWholeScreenAndMenuGoesBackInAWindow() {
+    let photos = ProfileStore(url: tempURL()).profile(for: "x", site: "photos.google.com")
+    #expect(photos.mode(fullScreen: false) == .trackpad && photos.mode(fullScreen: true) == .remote)
+    #expect(photos.action(.menu, in: .trackpad).text == "key:cmd+[")
+    #expect(photos.action(.menu, in: .remote).text == "key:escape")
+    #expect(photos.action(.left, in: .remote).text == "key:left" && photos.action(.right, in: .remote).text == "key:right")
+}
+
 @Test func modeActionsAreReadAndChecked() throws {
     let dir = tempURL().deletingLastPathComponent()
     defer { try? FileManager.default.removeItem(at: dir) }

@@ -18,7 +18,7 @@ private let ukrainian = NSDictionary(contentsOf: root.appendingPathComponent("Re
 
 @Test func everyTextIsTranslated() throws {
     let profiles = try matches(#"Profile\("([^"]+)""#, String(contentsOf: root.appendingPathComponent("Sources/Profiles/Profile.swift"), encoding: .utf8))
-    let brands: Set = ["YouTube", "YouTube Music", "Netflix", "Apple TV"]
+    let brands: Set = ["YouTube", "YouTube Music", "Netflix", "Apple TV", "Google Photos"]
     let used = try Set(matches(#"\btr\("([^"]+)""#, source())).union(profiles).subtracting(brands)
     #expect(used.count > 40)
     #expect(used.subtracting(ukrainian.keys).sorted() == [], "missing translations")
