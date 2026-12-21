@@ -27,7 +27,7 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 
 In the menu and in the app list, swipes in the middle of the touchpad move at once. Swipes up and down at the left quarter change the brightness, at the right quarter the system volume; like in remote mode, they count after the finger rests for a moment.
 
-**On-screen keyboard:** Play or click types, Siri changes the language (Ukrainian / English), Menu or TV closes it.
+**On-screen keyboard:** Play or click types, Siri changes the language (Ukrainian / English), Menu or TV closes it. It opens at the bottom and moves to the top, or back, when it would cover the text field; hold Siri to move it yourself, for apps that do not say where the field is.
 
 In remote mode a swipe counts only when the finger rests for a moment (0.2 s, within about 4 mm) before it moves: a finger that brushes past does nothing. The zones below go by where the finger rested. The touchpad also has zones, so a thumb resting on it to press changes nothing. Swipes left and right (seeking in a player) count only when they start at the top quarter. Swipes up and down at the right quarter do what the profile says (usually the volume), at the left quarter they change the brightness of the display with the cursor (most external displays cannot be changed); in the middle they do nothing. In the Video and Music profiles a click at the left quarter goes to the start or the previous track, at the right quarter to the next one. Google Photos is different: a swipe left or right turns one photo, wherever it starts and without a rest, and so does a click or a light tap at the left or right quarter.
 

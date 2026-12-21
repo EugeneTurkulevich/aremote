@@ -67,7 +67,7 @@
 "Pictures" = "Зображення";
 "Play / pause" = "Відтворення / пауза";
 "Play or click: select  ·  Menu: back  ·  TV: close" = "Play або натиск: вибрати  ·  Menu: назад  ·  TV: закрити";
-"Play or click: type  ·  Siri: language  ·  Menu or TV: close" = "Play або натиск: ввести  ·  Siri: мова  ·  Menu або TV: закрити";
+"Play or click: type  ·  Siri: language, hold: move  ·  Menu or TV: close" = "Play або натиск: ввести  ·  Siri: мова, утримання: пересунути  ·  Menu або TV: закрити";
 "play or pause" = "відтворення чи пауза";
 "play or pause the music; Return when there is none" = "відтворення чи пауза музики, без музики Return";
 "Presentation" = "Презентація";

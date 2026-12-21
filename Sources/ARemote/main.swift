@@ -194,6 +194,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             return
         }
+        if keyboard.isOpen, button == .siri {
+            press(button, down, short: { [keyboard] in keyboard.switchLayout() }, long: { [keyboard] in keyboard.switchPlace() })
+            return
+        }
         if keyboard.isOpen, button != .volumeUp, button != .volumeDown {
             holds.removeValue(forKey: button)?.cancel()
             handleKeyboard(button, down)
@@ -350,7 +354,6 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 output.perform(Action("key:return")!, app: "")
                 keyboard.close()
             }
-        case .siri: keyboard.switchLayout()
         default: keyboard.close()
         }
     }

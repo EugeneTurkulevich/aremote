@@ -10,6 +10,10 @@ final class ScreenKeyboard {
     private var model = KeyboardModel(layout: UserDefaults.standard.string(forKey: "keyboardLayout").flatMap(KeyboardModel.Layout.init)
         ?? (interfaceLanguage == "uk" ? .uk : .en))
     private var idle: Timer?
+    private var place = KeyboardPlace.bottom, isPlacedByHand = false   // by hand: stays there until closed
+    private var bottom = NSRect.zero, top = NSRect.zero
+    private var watch: Timer?, isAsking = false
+    private let queue = DispatchQueue(label: "local.aremote.field")   // a busy app may answer late
     private let host: NSHostingView<KeyboardView>
     private lazy var holder = PanelHolder { [host] in makeOverlay(host) }
 
@@ -25,16 +29,64 @@ final class ScreenKeyboard {
         let panel = holder.ready()
         if let f = activeScreen()?.visibleFrame {
             let s = KeyboardView.size
-            panel.setFrame(NSRect(x: f.midX - s.width / 2, y: f.minY + 40, width: s.width, height: s.height), display: true)
+            bottom = NSRect(x: f.midX - s.width / 2, y: f.minY + 40, width: s.width, height: s.height)
+            top = bottom.offsetBy(dx: 0, dy: f.height - s.height - 80)
+            // Before it is shown, so that it does not open over the field and jump.
+            place = KeyboardPlace.bottom.avoiding(Self.field()(), bottom: bottom, top: top)
+            isPlacedByHand = false
+            panel.setFrame(place == .bottom ? bottom : top, display: true)
         }
         show()
         panel.orderFrontRegardless()
+        // The field may move while typing: a search page is rebuilt, a new message grows.
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.keepAway() }
+        RunLoop.main.add(t, forMode: .common)
+        watch = t
+    }
+
+    /// Prepared on the main thread, may run on any.
+    private static func field() -> () -> CGRect? {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, let main = NSScreen.screens.first else { return { nil } }
+        let screenTop = main.frame.maxY
+        return { FocusedField.place(in: pid, screenTop: screenTop) }
+    }
+
+    private func keepAway() {
+        guard isOpen, !isPlacedByHand, !isAsking else { return }
+        isAsking = true
+        let field = Self.field()
+        queue.async { [weak self] in
+            let found = field()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isAsking = false
+                guard self.isOpen, !self.isPlacedByHand else { return }
+                self.move(to: self.place.avoiding(found, bottom: self.bottom, top: self.top))
+            }
+        }
+    }
+
+    /// For apps that do not say where the field is.
+    func switchPlace() {
+        guard isOpen else { return }
+        isPlacedByHand = true
+        move(to: place.other)
+        show()
+    }
+
+    private func move(to new: KeyboardPlace) {
+        guard new != place else { return }
+        place = new
+        logger.notice("keyboard: \(new == .top ? "top" : "bottom", privacy: .public), by hand \(self.isPlacedByHand)")
+        holder.panel.setFrame(new == .bottom ? bottom : top, display: true)
     }
 
     func close() {
         guard isOpen else { return }
         isOpen = false
         idle?.invalidate()
+        watch?.invalidate()
+        watch = nil
         holder.panel.orderOut(nil)
         onClose()
     }
@@ -75,7 +127,7 @@ struct KeyboardView: View {
                 }
                 .frame(width: KeyboardModel.width * Self.unit)
             }
-            Text(tr("Play or click: type  ·  Siri: language  ·  Menu or TV: close"))
+            Text(tr("Play or click: type  ·  Siri: language, hold: move  ·  Menu or TV: close"))
                 .font(.system(size: 13)).foregroundStyle(.secondary).frame(height: Self.footer)
         }
         .padding(Self.padding)
