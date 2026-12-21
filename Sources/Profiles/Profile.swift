@@ -19,6 +19,8 @@ public struct Profile: Codable {
     /// and a light tap at the edges does the same as a click there:
     /// for turning pages or photos, where a stray one does no harm. nil: as in players, from the top edge after a rest.
     public let freeSwipes: Bool?
+    /// In remote mode with the air mouse on, a resting finger shows a bright dot that the turning remote moves: for slides.
+    public let pointer: Bool?
     public let actions: [String: Action]   // Input name -> action; anything missing uses the fallback
     /// Only in that mode, before `actions`.
     public let trackpadActions: [String: Action]?, remoteActions: [String: Action]?
@@ -37,7 +39,7 @@ public struct Profile: Codable {
     public func action(_ input: Input) -> Action { action(input, in: .remote) }
 
     init(name: String, version: Int?, apps: [String], mode: Mode, fullScreenMode: Mode? = nil, playerWindowMode: Mode? = nil,
-         freeSwipes: Bool? = nil, actions: [String: Action], trackpadActions: [String: Action]? = nil, remoteActions: [String: Action]? = nil) {
+         freeSwipes: Bool? = nil, pointer: Bool? = nil, actions: [String: Action], trackpadActions: [String: Action]? = nil, remoteActions: [String: Action]? = nil) {
         self.name = name
         self.version = version
         self.apps = apps
@@ -45,16 +47,17 @@ public struct Profile: Codable {
         self.fullScreenMode = fullScreenMode
         self.playerWindowMode = playerWindowMode
         self.freeSwipes = freeSwipes
+        self.pointer = pointer
         self.actions = actions
         self.trackpadActions = trackpadActions
         self.remoteActions = remoteActions
     }
 
     private init(_ name: String, v version: Int? = nil, _ apps: [String], _ mode: Mode, fullScreen: Mode? = nil, player: Mode? = nil,
-                 freeSwipes: Bool? = nil, _ actions: [Input: String], trackpad: [Input: String]? = nil, remote: [Input: String]? = nil) {
+                 freeSwipes: Bool? = nil, pointer: Bool? = nil, _ actions: [Input: String], trackpad: [Input: String]? = nil, remote: [Input: String]? = nil) {
         func parse(_ a: [Input: String]) -> [String: Action] { Dictionary(uniqueKeysWithValues: a.map { ($0.rawValue, Action($1)!) }) }
         self.init(name: name, version: version, apps: apps, mode: mode, fullScreenMode: fullScreen, playerWindowMode: player,
-                  freeSwipes: freeSwipes, actions: parse(actions), trackpadActions: trackpad.map(parse), remoteActions: remote.map(parse))
+                  freeSwipes: freeSwipes, pointer: pointer, actions: parse(actions), trackpadActions: trackpad.map(parse), remoteActions: remote.map(parse))
     }
 
     /// Every input the profile names, in any mode: for checking the user's file.
@@ -69,6 +72,7 @@ public struct Profile: Codable {
     func hasSameContent(as other: Profile) -> Bool {
         name == other.name && Set(apps) == Set(other.apps) && mode == other.mode && fullScreenMode == other.fullScreenMode
             && playerWindowMode == other.playerWindowMode && (freeSwipes ?? false) == (other.freeSwipes ?? false)
+            && (pointer ?? false) == (other.pointer ?? false)
             && actions == other.actions && (trackpadActions ?? [:]) == (other.trackpadActions ?? [:])
             && (remoteActions ?? [:]) == (other.remoteActions ?? [:])
     }
@@ -112,7 +116,7 @@ public struct Profile: Codable {
         Profile("YouTube Music", v: 1, ["site:music.youtube.com"], .trackpad,
                 [.left: "key:k", .right: "key:j", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "key:space", .playPause: "key:space"]),
-        Profile("Presentation", v: 1, ["com.apple.iWork.Keynote", "com.apple.Keynote"], .remote,
+        Profile("Presentation", v: 2, ["com.apple.iWork.Keynote", "com.apple.Keynote"], .remote, pointer: true,
                 [.select: "key:right", .playPause: "key:alt+cmd+p"]),
     ]
 }

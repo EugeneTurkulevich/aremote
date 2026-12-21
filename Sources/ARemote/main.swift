@@ -48,7 +48,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var reportedUpdate: [String] = []
     private var recent: [String] = []   // bundle IDs, the active app first
     private let sensors = MotionSensors()
-    private var air = AirMouse(), sensorsUsed = Date.distantPast, sensorsIdle: Timer?
+    private var air = AirMouse(), sensorsUntil = Date.distantPast, sensorsIdle: Timer?
+    private let dot = CursorHighlight(dot: true)
+    private var dial: Dial?   // while a volume button is held
+    /// With the dial a press does nothing at first: it may be the start of a turn. A short one counts on release.
+    private var pendingVolume: Action.MediaKey?
+    private var tiltScroll = App.makeTiltScroll(), tiltSeek = App.makeTiltSeek(), crank = Crank(), seekRest = 0.0, hasSought = false
+    private var tiltGestures = UserDefaults.standard.bool(forKey: "tiltGestures") {
+        didSet { UserDefaults.standard.set(tiltGestures, forKey: "tiltGestures") }
+    }
     private var airMouse = UserDefaults.standard.bool(forKey: "airMouse") {
         didSet { UserDefaults.standard.set(airMouse, forKey: "airMouse") }
     }
@@ -79,7 +87,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         buttons.onLog = { logger.notice("\($0, privacy: .public)") }
         touch.onLog = { logger.notice("\($0, privacy: .public)") }
         buttons.onEvent = { [unowned self] in handle($0) }
-        buttons.onRemoved = { [unowned self] in stopRepeat(); holds.values.forEach { $0.cancel() }; holds = [:]; switcher.cancel(); output.releaseAll() }
+        buttons.onRemoved = { [unowned self] in stopRepeat(); dial = nil; pendingVolume = nil; holds.values.forEach { $0.cancel() }; holds = [:]; switcher.cancel(); output.releaseAll() }
         touch.onFrame = { [unowned self] in handle($0) }
         systemMenu.perform = { [output] in output.perform($0, app: $1) }
         FullScreen.pressArrow = { [output] right in output.perform(Action(right ? "key:ctrl+right" : "key:ctrl+left")!, app: "") }
@@ -102,6 +110,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         touch.start()
         sensors.start()
         systemMenu.airMouse = { [unowned self] in airMouse }
+        systemMenu.tiltGestures = { [unowned self] in tiltGestures }
+        systemMenu.toggleTiltGestures = { [unowned self] in toggleTiltGestures() }
         systemMenu.toggleAirMouse = { [unowned self] in toggleAirMouse() }
 
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated),
@@ -148,6 +158,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard touchpadOn || overlay else { return }   // the menu and the keyboard cannot do without it
         guard mode == .trackpad, !overlay else {
             let free = !overlay && profile.freeSwipes == true
+            if !overlay { followTilt(contacts) }
             let flicked = flick.frame(contacts, time: time), swiped = swipe.frame(contacts, time: time)
             if free, let flicked, flicked == .left || flicked == .right { run(Profile.Input(flicked)) }
             // The remote does not report every press of the touchpad, so there a light tap at the edges is enough.
@@ -155,7 +166,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 logger.notice("tap at \(x, format: .fixed(precision: 2), privacy: .public)")
                 run(edge == .left ? .selectLeft : .selectRight)
             }
-            guard let direction = swiped else { return }
+            guard let direction = swiped, !hasSought else { return }   // the thumb may slide while the hand tilts
             let vertical = direction == .up || direction == .down, up = direction == .up
             let edge = Self.edge(swipe.startX ?? 0.5)
             if keyboard.isOpen { moveKey(direction) }
@@ -176,6 +187,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if air.isAiming { return }              // the turning of the remote moves the cursor now
             if wasAiming { engine.reset() }         // the finger slid or left: what it did meanwhile is not replayed
         }
+        if tiltGestures {
+            if contacts.count == 2 { keepSensorsOn() }
+            let wasTilting = tiltScroll.isTilting
+            tiltScroll.frame(contacts, time: ProcessInfo.processInfo.systemUptime)
+            if tiltScroll.isTilting { return }
+            if wasTilting { engine.reset() }
+        }
         var position: CGPoint?
         switch engine.frame(contacts, time: time) {
         case let .move(dx, dy): position = output.move(dx: dx, dy: dy)
@@ -185,25 +203,88 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !contacts.isEmpty { highlight.show(at: position ?? output.cursor) }
     }
 
-    // MARK: air mouse
+    // MARK: air mouse and tilt gestures
 
-    private func handleMotion(_ report: Data, _ time: Double) {
-        guard airMouse, mode == .trackpad, touchpadOn, !display.isAsleep,
-              !screenMenu.isOpen, !keyboard.isOpen, !switcher.isOpen,
-              let s = MotionSample(report, time: time),
-              let d = air.motion(attitude: .init(s.x, s.y, s.z), rate: .init(s.rateX, s.rateY, s.rateZ), time: s.time) else { return }
-        zoom.remoteUsed()
-        keepSensorsOn()
-        highlight.show(at: output.move(dx: d.dx, dy: d.dy))
+    /// Two resting fingers, nose up or down: points per second.
+    private static func makeTiltScroll() -> TiltRate { TiltRate(.pitch, fingers: 2, deadZone: 8, full: 40, slow: 60, fast: 3000) }
+    /// One finger resting at the top, the remote rolled to a side: key presses per second.
+    private static func makeTiltSeek() -> TiltRate { TiltRate(.roll, fingers: 1, deadZone: 12, full: 50, slow: 1.5, fast: 12) }
+
+    /// Seeking repeats the arrow keys of the profile. Not where they turn pages or change tracks: a tilt would skip many.
+    private var canTiltSeek: Bool {
+        guard tiltGestures, profile.freeSwipes != true, profile.pointer != true else { return false }
+        return [Profile.Input.left, .right].allSatisfy { if case .key = profile.action($0, in: mode) { true } else { false } }
     }
 
-    /// The sensors use up the remote's battery, so they run only while a finger comes back to the touchpad now and then.
-    private func keepSensorsOn() {
+    /// Remote mode: the dot on the slides, or seeking from the top of the touchpad.
+    private func followTilt(_ contacts: [PointerEngine.Contact]) {
+        let time = ProcessInfo.processInfo.systemUptime
+        if contacts.isEmpty { hasSought = false }
+        if airMouse, profile.pointer == true {
+            if !contacts.isEmpty { keepSensorsOn() }
+            air.frame(contacts, time: time)
+        }
+        guard canTiltSeek else { return }
+        let atTop = contacts.count == 1 && (tiltSeek.isHeld || contacts[0].y >= Self.seekEdge)
+        if contacts.count == 1 { keepSensorsOn() }
+        tiltSeek.frame(atTop ? contacts : [], time: time)
+        crank.frame(atTop ? [] : contacts, time: time)   // elsewhere the hand draws circles instead
+    }
+
+    private func handleMotion(_ report: Data, _ time: Double) {
+        guard !display.isAsleep, let s = MotionSample(report, time: time) else { return }
+        let attitude = AirMouse.Vector(s.x, s.y, s.z)
+        if dial != nil {
+            let steps = dial!.motion(attitude: attitude)
+            if dial!.isTurning { stopRepeat(); pendingVolume = nil }
+            for _ in 0..<abs(steps) { output.media(steps > 0 ? .volumeUp : .volumeDown) }
+            return
+        }
+        guard touchpadOn, !screenMenu.isOpen, !keyboard.isOpen, !switcher.isOpen else { return }
+        let isPointing = mode == .remote && profile.pointer == true
+        if airMouse, mode == .trackpad || isPointing {
+            let d = air.motion(attitude: attitude, rate: .init(s.rateX, s.rateY, s.rateZ), time: s.time)
+            if let d {
+                zoom.remoteUsed()
+                keepSensorsOn()
+                let position = output.move(dx: d.dx, dy: d.dy)
+                if !isPointing { highlight.show(at: position) }
+                else { dot.show(at: position) }
+            } else if isPointing, air.isAiming {
+                dot.show(at: output.cursor)   // it stays while the hand holds still
+            }
+        }
+        if tiltGestures, mode == .trackpad, let points = tiltScroll.motion(attitude: attitude, time: s.time) {
+            zoom.remoteUsed()
+            keepSensorsOn()
+            output.scroll(dx: 0, dy: points, asFinger: false)   // nose down: further down the page
+        }
+        guard mode == .remote, canTiltSeek else { return }
+        let steps = crank.motion(attitude: attitude, rate: .init(s.rateX, s.rateY, s.rateZ), time: s.time)
+        if crank.isTurning {
+            keepSensorsOn()
+            hasSought = true
+            for _ in 0..<abs(steps) { run(steps > 0 ? .right : .left) }
+        }
+        if let presses = tiltSeek.motion(attitude: attitude, time: s.time) {
+            keepSensorsOn()
+            if !hasSought { seekRest = presses > 0 ? 1 : -1 }   // the first one at once
+            hasSought = true
+            seekRest += presses
+            while abs(seekRest) >= 1 {
+                run(seekRest > 0 ? .right : .left)
+                seekRest -= seekRest > 0 ? 1 : -1
+            }
+        }
+    }
+
+    /// The sensors use up the remote's battery, so they stop when nothing has needed them for a while, s.
+    private func keepSensorsOn(for time: Double = 30) {
         sensors.setEnabled(true)
-        sensorsUsed = Date()
+        sensorsUntil = max(sensorsUntil, Date() + time)
         guard sensorsIdle == nil else { return }
-        let t = Timer(timeInterval: 5, repeats: true) { [unowned self] _ in
-            if Date().timeIntervalSince(sensorsUsed) > 30 { stopSensors() }
+        let t = Timer(timeInterval: 1, repeats: true) { [unowned self] _ in
+            if Date() > sensorsUntil, dial == nil { stopSensors() }
         }
         RunLoop.main.add(t, forMode: .common)
         sensorsIdle = t
@@ -212,14 +293,30 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func stopSensors() {
         sensorsIdle?.invalidate()
         sensorsIdle = nil
+        sensorsUntil = .distantPast
         sensors.setEnabled(false)
     }
 
     @objc private func toggleAirMouse() {
         airMouse.toggle()
         air.reset()
-        if !airMouse { stopSensors() }
+        if !airMouse, !tiltGestures { stopSensors() }
         logger.notice("air mouse=\(self.airMouse)")
+    }
+
+    @objc private func toggleTiltGestures() {
+        tiltGestures.toggle()
+        dial = nil
+        resetTilt()
+        if !airMouse, !tiltGestures { stopSensors() }
+        logger.notice("tilt gestures=\(self.tiltGestures)")
+    }
+
+    private func resetTilt() {
+        tiltScroll.reset()
+        tiltSeek.reset()
+        crank.reset()
+        hasSought = false
     }
 
     private func handle(_ e: ButtonEvent) {
@@ -230,6 +327,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         lastButton = Date()
+        if down { pendingVolume = nil }
+        if !down, button == .volumeUp || button == .volumeDown { dial = nil }
         zoom.remoteUsed()
         logger.notice("button \(String(describing: button), privacy: .public) down=\(down) canPost=\(self.canPost)")
         if switcher.isOpen {
@@ -279,6 +378,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             click(clickedButton, down)
         case .touchpad:
             swipe.clickChanged()
+            air.clickChanged()
+            tiltSeek.reset()
+            crank.reset()
             flick.clickChanged()
             tap.clickChanged()
             // In players a click at the edges skips back or ahead.
@@ -454,6 +556,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         swipe = SwipeEngine(hold: Self.swipeHold)   // the menu, the keyboard and the app list make their own
         engine.reset()
         air.reset()
+        resetTilt()
     }
 
     // MARK: modes and profiles
@@ -563,19 +666,35 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func click(_ button: CGMouseButton, _ down: Bool) {
         engine.clickChanged()
         air.clickChanged()
+        tiltScroll.reset()
         down ? output.press(button) : output.release(button)
     }
 
     private func volume(_ key: Action.MediaKey, _ down: Bool) {
         stopRepeat()
-        guard down else { return }
-        startRepeat { [output] in output.media(key) }
+        guard down else {
+            if let pending = pendingVolume { output.media(pending) }
+            pendingVolume = nil
+            return
+        }
+        guard tiltGestures else {
+            startRepeat { [output] in output.media(key) }
+            return
+        }
+        dial = Dial()
+        pendingVolume = key
+        keepSensorsOn(for: 5)
+        // The repeat waits longer: the hand needs a moment to start turning.
+        startRepeat(after: 0.8, atOnce: false) { [unowned self] in
+            pendingVolume = nil
+            output.media(key)
+        }
     }
 
-    private func startRepeat(_ action: @escaping () -> Void) {
+    private func startRepeat(after delay: Double = 0.4, atOnce: Bool = true, _ action: @escaping () -> Void) {
         stopRepeat()
-        action()
-        let t = Timer(fire: Date() + 0.4, interval: 0.1, repeats: true) { _ in action() }
+        if atOnce { action() }
+        let t = Timer(fire: Date() + delay, interval: 0.1, repeats: true) { _ in action() }
         RunLoop.main.add(t, forMode: .common)
         repeatTimer = t
     }
@@ -612,6 +731,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         for (title, on, action) in [(tr("Remote touchpad"), touchpadOn, #selector(toggleTouchpad)),
                                     (tr("Air mouse"), airMouse, #selector(toggleAirMouse)),
+                                    (tr("Tilt gestures"), tiltGestures, #selector(toggleTiltGestures)),
                                     (tr("Zoom everything in trackpad mode"), zoom.everything, #selector(toggleZoomEverything)),
                                     (tr("Cursor spotlight"), highlight.enabled, #selector(toggleHighlight)),
                                     (tr("Cinema mode for full-screen video"), cinema.enabled, #selector(toggleCinema))] {

@@ -9,6 +9,8 @@ final class SystemMenu {
     var keyboard: () -> Void = {}
     var airMouse: () -> Bool = { false }
     var toggleAirMouse: () -> Void = {}
+    var tiltGestures: () -> Bool = { false }
+    var toggleTiltGestures: () -> Void = {}
     var notify: (String) -> Void = { _ in }
     var turnDisplayOff: () -> Void = {}
     var recentApps: () -> [String] = { [] }               // bundle IDs, the active app first
@@ -29,7 +31,8 @@ final class SystemMenu {
         var items = [MenuItem(tr("Media"), .symbol("play.tv"), .open(media)),
                      MenuItem(tr("Apps"), .symbol("square.grid.2x2"), .open(switchApps)),
                      MenuItem(tr("Keyboard"), .symbol("keyboard"), .run(keyboard)),
-                     MenuItem(tr("Air mouse"), .symbol("gyroscope"), checked: airMouse(), .update { [unowned self] in toggleAirMouse() })]
+                     MenuItem(tr("Air mouse"), .symbol("gyroscope"), checked: airMouse(), .update { [unowned self] in toggleAirMouse() }),
+                     MenuItem(tr("Tilt gestures"), .symbol("dial.medium"), checked: tiltGestures(), .update { [unowned self] in toggleTiltGestures() })]
         for app in runningApps() where ["com.spotify.client", "com.apple.Music"].contains(app.bundleIdentifier) {
             items.append(MenuItem(tr("%@: pause and tracks", name(app)), icon(app), .open { [unowned self] in player(app.bundleIdentifier!) }))
         }

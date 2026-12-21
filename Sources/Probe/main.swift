@@ -67,6 +67,7 @@ final class App: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
 
     private func button(_ e: ButtonEvent) {
+        motion.note(String(format: "BUTTON 0x%X/0x%X %d", e.usagePage, e.usage, e.value))
         let before = systemVolume()
         log(String(format: "BUTTON page=0x%X usage=0x%X value=%d seize=%@", e.usagePage, e.usage, e.value, "\(buttons.seize)"))
         guard e.usagePage == 0x0C, [0xE9, 0xEA].contains(e.usage), e.value != 0 else { return }
@@ -78,6 +79,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func frame(_ touches: [Touch]) {
         frames += 1
+        motion.note("TOUCH " + touches.map { String(format: "%d:%d:%.2f:%.2f:%.2f", $0.id, $0.state, $0.x, $0.y, $0.size) }.joined(separator: " "))
         for t in touches {
             let valid = (0...1).contains(t.x) && (0...1).contains(t.y) && (1...7).contains(t.state) && t.timestamp > 0
             if !valid { bad += 1 }
@@ -126,7 +128,7 @@ final class App: NSObject, NSApplicationDelegate {
             seize,
         ])
         let marks = NSStackView(views: [motionSwitch, NSTextField(labelWithString: "Press before each step:")]
-            + ["Still on the table", "Tilt", "Turn left and right", "Shake"].map {
+            + ["Still on the table", "Tilt", "Turn left and right", "Shake", "Press 15 times"].map {
                 NSButton(title: $0, target: self, action: #selector(markMotion))
             })
         let scroll = NSScrollView()

@@ -36,6 +36,9 @@ final class MotionSource {
         onLog("MOTION mark: \(label)")
     }
 
+    /// Between the reports, but not in the log.
+    func note(_ text: String) { write("# \(seconds(ProcessInfo.processInfo.systemUptime))\t\(text)\n") }
+
     private func report(_ data: Data, _ time: Double) {
         count += 1
         last = data.map { String(format: "%02x", $0) }.joined()

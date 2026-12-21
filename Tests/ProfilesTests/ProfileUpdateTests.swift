@@ -74,7 +74,7 @@ private func update(_ mine: Profile, from old: Profile, to new: Profile) -> Prof
         "Netflix 4 65b8ae46",
         "Google Photos 2 19e66f61",
         "YouTube Music 1 61d496a1",
-        "Presentation 1 bda092b1",
+        "Presentation 2 07a16f57",
     ]
     #expect(now == known, "raise the version of the changed profile, then put the new line here")
 }

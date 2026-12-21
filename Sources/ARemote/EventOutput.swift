@@ -49,8 +49,9 @@ final class EventOutput {
         }
     }
 
-    func scroll(dx: Double, dy: Double) {
-        let sign = naturalScroll ? 1.0 : -1.0
+    /// `asFinger`: the way the system setting makes a finger scroll. Otherwise the page follows the sign as with natural scrolling.
+    func scroll(dx: Double, dy: Double, asFinger: Bool = true) {
+        let sign = naturalScroll || !asFinger ? 1.0 : -1.0
         scrollRest.x += dx * sign
         scrollRest.y += dy * sign
         let x = scrollRest.x.rounded(.towardZero), y = scrollRest.y.rounded(.towardZero)

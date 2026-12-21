@@ -33,6 +33,7 @@ enum ProfileUpdate {
                                   fullScreenMode: mine.fullScreenMode != old.fullScreenMode ? mine.fullScreenMode : new.fullScreenMode,
                                   playerWindowMode: mine.playerWindowMode != old.playerWindowMode ? mine.playerWindowMode : new.playerWindowMode,
                                   freeSwipes: mine.freeSwipes != old.freeSwipes ? mine.freeSwipes : new.freeSwipes,
+                                  pointer: mine.pointer != old.pointer ? mine.pointer : new.pointer,
                                   actions: actions, trackpadActions: trackpad.isEmpty ? nil : trackpad,
                                   remoteActions: remote.isEmpty ? nil : remote))
         }

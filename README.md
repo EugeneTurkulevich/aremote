@@ -99,6 +99,7 @@ It takes priority over the built-in profiles, which still cover the apps it does
 - **`mode`**: `trackpad` or `remote`.
 - **`fullScreenMode`**: the mode while the app's full-screen window is in front; without it, the same as `mode`.
 - **`freeSwipes`**: `true` lets swipes left and right count anywhere on the touchpad and at once in remote mode, one step for each touch, and makes a light tap at the left or right quarter do the same as a click there; for turning photos or pages.
+- **`pointer`**: `true` shows the red dot in remote mode while the air mouse is on.
 - **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`, and `selectLeft` and `selectRight` for a click at the left or right quarter of the touchpad. Anything missing comes from the default profile; a click at the edges that no profile names does what `select` does. In trackpad mode `playPause` is `music` unless the app's own profile names it.
 - **`trackpadActions`**, **`remoteActions`**: the same inputs, only in that mode, before `actions`. On YouTube, Netflix and Google Photos, Menu goes back (`key:cmd+[`) in a window, in trackpad mode. On the full screen it stays Escape for the video sites, which leaves it, and in Google Photos it goes back and leaves it (`leavefullscreen`); in Apple TV it closes the window a film plays in (`closeplayer`), but not the library.
 
@@ -126,6 +127,17 @@ For all key names, see `codes` in `Sources/Profiles/Action.swift`.
 ## Air mouse (prototype)
 
 Off at first; “Air mouse” in the on-screen menu or in the app's menu turns it on. In trackpad mode, rest a finger on the touchpad for a moment (0.2 s) and turn the remote: the cursor follows. Lift the finger to stop and to take the remote more comfortably. A finger that slides moves the cursor as usual. The motion sensors run only while the touchpad is in use and are turned off after 30 seconds, to save the remote's battery.
+
+In a presentation (the Keynote profile, remote mode) with the air mouse on, a resting finger shows a red dot that follows the turning remote.
+
+## Tilt gestures (prototype)
+
+Off at first; turned on by “Tilt gestures” in either menu.
+
+- **Volume:** hold a volume button and roll the remote like a knob. Either button turns both ways: clockwise is louder. While you turn, the button itself changes nothing; a short press is still one step (on release), and holding it without turning starts the repeat after 0.8 s.
+- **Seeking** (remote mode): rest a finger in the top quarter of the touchpad and roll the remote to a side; the further, the faster. It repeats the profile's left and right keys, so it is off where these change tracks or turn photos and slides.
+- **Seeking with circles** (remote mode): rest a finger below the top quarter and draw circles in the air with the remote: clockwise goes forward, counterclockwise back, a quarter of a turn for each step. It begins after about three quarters of a circle, so that a wave of the hand does nothing.
+- **Scrolling** (trackpad mode): rest two fingers and tilt the remote: nose down scrolls down, further is faster.
 
 ## Diagnostics
 
