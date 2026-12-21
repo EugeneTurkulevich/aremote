@@ -43,7 +43,28 @@ private func restThenSlide(rest: Double, hold: Double) -> [SwipeEngine.Direction
 @Test func aSwipeAfterARestCounts() { #expect(restThenSlide(rest: 0.3, hold: 0.2) == [.right]) }
 @Test func aFingerThatLandsSlidingDoesNot() {
     #expect(restThenSlide(rest: 0, hold: 0.2).isEmpty)
-    #expect(restThenSlide(rest: 0.1, hold: 0.2).isEmpty)   // starting too early spoils the whole touch
+    #expect(restThenSlide(rest: 0.1, hold: 0.2).isEmpty)
+}
+
+@Test func aRestingFingerMayDriftALittle() {
+    var e = SwipeEngine(hold: 0.2)
+    var out: [SwipeEngine.Direction] = []
+    var t = 1.0
+    // It rolls 3 mm while it rests, then slides.
+    for i in 0..<20 { _ = e.frame([C(id: 1, x: 0.1 + 0.0043 * Double(i), y: 0.5)], time: t); t += 0.015 }
+    for i in 0..<10 { if let d = e.frame([C(id: 1, x: 0.2 + 0.03 * Double(i), y: 0.5)], time: t) { out.append(d) }; t += 0.015 }
+    #expect(out == [.right])
+}
+
+@Test func aSlideThatStopsAndRestsThenCounts() {
+    var e = SwipeEngine(hold: 0.2)
+    var out: [SwipeEngine.Direction] = []
+    var t = 1.0
+    for i in 0..<10 { _ = e.frame([C(id: 1, x: 0.1 + 0.03 * Double(i), y: 0.5)], time: t); t += 0.015 }   // lands sliding
+    for _ in 0..<20 { _ = e.frame([C(id: 1, x: 0.37, y: 0.5)], time: t); t += 0.015 }                    // stops
+    for i in 0..<10 { if let d = e.frame([C(id: 1, x: 0.37, y: 0.4 - 0.03 * Double(i))], time: t) { out.append(d) }; t += 0.015 }
+    #expect(out == [.down])
+    #expect(e.startX == 0.37)   // the swipe starts where the finger rested
 }
 @Test func withoutAHoldSwipesCountAtOnce() { #expect(restThenSlide(rest: 0, hold: 0) == [.right]) }
 

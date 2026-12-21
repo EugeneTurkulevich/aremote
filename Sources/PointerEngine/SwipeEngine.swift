@@ -9,18 +9,19 @@ public struct SwipeEngine {
     private let feel: (_ x: Double) -> Feel
     private var step = 7.0, hold = 0.0
 
-    /// mm a resting finger may still drift.
-    static let stillness = 1.5
+    /// mm a resting finger may still drift: holding it on one point is hard, it rolls a little as it lands.
+    static let stillness = 4.0
 
     private var last: PointerEngine.Contact?
     private var lastTime = 0.0
     private var travel = (x: 0.0, y: 0.0)
     private var horizontal: Bool?
     private var touchedAt = 0.0
-    private var origin: PointerEngine.Contact?   // nil while waiting: the finger moved too soon, nothing counts until it lifts
+    private var origin: PointerEngine.Contact?   // where the finger rests while waiting
     private var armed = true
 
-    /// Where the finger touched down: 0 at the left and at the bottom of the touchpad, 1 at the right and at the top.
+    /// Where the swipe starts: where the finger touched down, or where it rested when a rest is needed.
+    /// 0 at the left and at the bottom of the touchpad, 1 at the right and at the top.
     public private(set) var startX: Double?, startY: Double?
 
     public init(step: Double = 7, hold: Double = 0) { feel = { _ in (step, hold) } }
@@ -47,11 +48,17 @@ public struct SwipeEngine {
             return nil
         }
         // A finger that lands already sliding is brushing past: only one that rests first means a swipe.
+        // Moving on starts the wait again from where the finger is: a brush never stays long enough to count.
         if !armed {
             guard let origin else { return nil }
             let drift = (pow((contacts[0].x - origin.x) * PointerEngine.width, 2) + pow((contacts[0].y - origin.y) * PointerEngine.height, 2)).squareRoot()
-            if drift > Self.stillness { self.origin = nil; return nil }
-            if time - touchedAt >= hold { armed = true; travel = (0, 0) }
+            if drift > Self.stillness {
+                (self.origin, touchedAt) = (contacts[0], time)
+            } else if time - touchedAt >= hold {
+                armed = true
+                travel = (0, 0)
+                (startX, startY) = (contacts[0].x, contacts[0].y)   // the swipe starts where the finger rested
+            }
             return nil
         }
         travel.x += (contacts[0].x - last.x) * PointerEngine.width
