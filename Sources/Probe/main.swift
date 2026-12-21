@@ -8,8 +8,8 @@ final class Log {
     let view = NSTextView()
     private let file: FileHandle
     private let fmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm:ss.SSS"; return f }()
+    let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/ARemote")
     init() {
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/ARemote")
         try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let url = dir.appendingPathComponent("probe.log")
         if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
@@ -39,8 +39,9 @@ func systemVolume() -> Float? {
 }
 
 final class App: NSObject, NSApplicationDelegate {
-    let log = Log(), buttons = ButtonSource(), touch = TouchSource()
+    let log = Log(), buttons = ButtonSource(), touch = TouchSource(), motion = MotionSource()
     var window: NSWindow!
+    lazy var motionSwitch = NSButton(checkboxWithTitle: "5. Motion sensors on", target: self, action: #selector(toggleMotion))
     var lastStates: [Int32: Int32] = [:], frames = 0, bad = 0
 
     func applicationDidFinishLaunching(_: Notification) {
@@ -57,8 +58,12 @@ final class App: NSObject, NSApplicationDelegate {
         touch.onFrame = { [unowned self] in frame($0) }
         buttons.start()
         touch.start()
+        motion.onLog = { [log] in log($0) }
+        motion.start(writingTo: log.dir.appendingPathComponent("motion.log"))
+        if CommandLine.arguments.contains("--motion") { motionSwitch.performClick(nil) }
     }
 
+    func applicationWillTerminate(_: Notification) { motion.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
 
     private func button(_ e: ButtonEvent) {
@@ -95,6 +100,9 @@ final class App: NSObject, NSApplicationDelegate {
 
     @objc func toggleSeize(_ sender: NSButton) { buttons.setSeize(sender.state == .on) }
 
+    @objc func toggleMotion(_ sender: NSButton) { motion.setEnabled(sender.state == .on) }
+    @objc func markMotion(_ sender: NSButton) { motion.mark(sender.title) }
+
     @objc func testCursor() {
         logPermissions()
         guard let start = CGEvent(source: nil)?.location else { return }
@@ -117,12 +125,16 @@ final class App: NSObject, NSApplicationDelegate {
             NSButton(title: "3. Test the cursor", target: self, action: #selector(testCursor)),
             seize,
         ])
+        let marks = NSStackView(views: [motionSwitch, NSTextField(labelWithString: "Press before each step:")]
+            + ["Still on the table", "Tilt", "Turn left and right", "Shake"].map {
+                NSButton(title: $0, target: self, action: #selector(markMotion))
+            })
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.documentView = log.view
         log.view.isEditable = false
         log.view.autoresizingMask = [.width]
-        let stack = NSStackView(views: [row, scroll])
+        let stack = NSStackView(views: [row, marks, scroll])
         stack.orientation = .vertical
         stack.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 860, height: 520),

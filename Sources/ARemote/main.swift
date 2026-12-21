@@ -47,6 +47,11 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var holds: [RemoteButton: DispatchWorkItem] = [:]   // buttons that are down, waiting for a long press
     private var reportedUpdate: [String] = []
     private var recent: [String] = []   // bundle IDs, the active app first
+    private let sensors = MotionSensors()
+    private var air = AirMouse(), sensorsUsed = Date.distantPast, sensorsIdle: Timer?
+    private var airMouse = UserDefaults.standard.bool(forKey: "airMouse") {
+        didSet { UserDefaults.standard.set(airMouse, forKey: "airMouse") }
+    }
     private var engine = PointerEngine(), swipe = SwipeEngine(hold: App.swipeHold)
     private var flick = SwipeEngine(once: true)   // left and right in profiles with free swipes
     private var tap = TapEngine()   // at the edges, in the same profiles
@@ -68,6 +73,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
 
         engine.speed = UserDefaults.standard.object(forKey: "speed") as? Double ?? 1
+        air.speed = engine.speed
+        sensors.onLog = { logger.notice("\($0, privacy: .public)") }
+        sensors.onReport = { [unowned self] in handleMotion($0, $1) }
         buttons.onLog = { logger.notice("\($0, privacy: .public)") }
         touch.onLog = { logger.notice("\($0, privacy: .public)") }
         buttons.onEvent = { [unowned self] in handle($0) }
@@ -92,6 +100,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         buttons.setSeize(true)
         buttons.start()
         touch.start()
+        sensors.start()
+        systemMenu.airMouse = { [unowned self] in airMouse }
+        systemMenu.toggleAirMouse = { [unowned self] in toggleAirMouse() }
 
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated),
                                                           name: NSWorkspace.didActivateApplicationNotification, object: nil)
@@ -121,7 +132,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    func applicationWillTerminate(_: Notification) { cinema.stop(); zoom.stop(); switcher.cancel(); output.releaseAll() }
+    func applicationWillTerminate(_: Notification) { cinema.stop(); zoom.stop(); switcher.cancel(); output.releaseAll(); sensors.stop() }
 
     private func handle(_ touches: [Touch]) {
         guard !display.isAsleep else { return }   // a light touch should not wake the display
@@ -158,6 +169,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             else if let edge { edge == .left ? changeBrightness(up ? 1 : -1) : run(Profile.Input(direction)) }
             return
         }
+        if airMouse {
+            if !contacts.isEmpty { keepSensorsOn() }
+            let wasAiming = air.isAiming
+            air.frame(contacts, time: ProcessInfo.processInfo.systemUptime)
+            if air.isAiming { return }              // the turning of the remote moves the cursor now
+            if wasAiming { engine.reset() }         // the finger slid or left: what it did meanwhile is not replayed
+        }
         var position: CGPoint?
         switch engine.frame(contacts, time: time) {
         case let .move(dx, dy): position = output.move(dx: dx, dy: dy)
@@ -165,6 +183,43 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case nil: break
         }
         if !contacts.isEmpty { highlight.show(at: position ?? output.cursor) }
+    }
+
+    // MARK: air mouse
+
+    private func handleMotion(_ report: Data, _ time: Double) {
+        guard airMouse, mode == .trackpad, touchpadOn, !display.isAsleep,
+              !screenMenu.isOpen, !keyboard.isOpen, !switcher.isOpen,
+              let s = MotionSample(report, time: time),
+              let d = air.motion(attitude: .init(s.x, s.y, s.z), rate: .init(s.rateX, s.rateY, s.rateZ), time: s.time) else { return }
+        zoom.remoteUsed()
+        keepSensorsOn()
+        highlight.show(at: output.move(dx: d.dx, dy: d.dy))
+    }
+
+    /// The sensors use up the remote's battery, so they run only while a finger comes back to the touchpad now and then.
+    private func keepSensorsOn() {
+        sensors.setEnabled(true)
+        sensorsUsed = Date()
+        guard sensorsIdle == nil else { return }
+        let t = Timer(timeInterval: 5, repeats: true) { [unowned self] _ in
+            if Date().timeIntervalSince(sensorsUsed) > 30 { stopSensors() }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        sensorsIdle = t
+    }
+
+    private func stopSensors() {
+        sensorsIdle?.invalidate()
+        sensorsIdle = nil
+        sensors.setEnabled(false)
+    }
+
+    @objc private func toggleAirMouse() {
+        airMouse.toggle()
+        air.reset()
+        if !airMouse { stopSensors() }
+        logger.notice("air mouse=\(self.airMouse)")
     }
 
     private func handle(_ e: ButtonEvent) {
@@ -398,6 +453,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tap = TapEngine()
         swipe = SwipeEngine(hold: Self.swipeHold)   // the menu, the keyboard and the app list make their own
         engine.reset()
+        air.reset()
     }
 
     // MARK: modes and profiles
@@ -506,6 +562,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func click(_ button: CGMouseButton, _ down: Bool) {
         engine.clickChanged()
+        air.clickChanged()
         down ? output.press(button) : output.release(button)
     }
 
@@ -554,6 +611,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
                    current: zoom.level, action: #selector(setZoom))
         menu.addItem(.separator())
         for (title, on, action) in [(tr("Remote touchpad"), touchpadOn, #selector(toggleTouchpad)),
+                                    (tr("Air mouse"), airMouse, #selector(toggleAirMouse)),
                                     (tr("Zoom everything in trackpad mode"), zoom.everything, #selector(toggleZoomEverything)),
                                     (tr("Cursor spotlight"), highlight.enabled, #selector(toggleHighlight)),
                                     (tr("Cinema mode for full-screen video"), cinema.enabled, #selector(toggleCinema))] {
@@ -617,6 +675,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func setSpeed(_ sender: NSMenuItem) {
         engine.speed = sender.representedObject as! Double
+        air.speed = engine.speed
         UserDefaults.standard.set(engine.speed, forKey: "speed")
     }
 

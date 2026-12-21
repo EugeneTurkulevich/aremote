@@ -123,6 +123,10 @@ For all key names, see `codes` in `Sources/Profiles/Action.swift`.
 - **YouTube and Netflix** are controlled with the sites' own keys: if the cursor is in the search field, Play types a character there.
 - **The remote's microphone and IR transmitter** are not supported.
 
+## Air mouse (prototype)
+
+Off at first; “Air mouse” in the on-screen menu or in the app's menu turns it on. In trackpad mode, rest a finger on the touchpad for a moment (0.2 s) and turn the remote: the cursor follows. Lift the finger to stop and to take the remote more comfortably. A finger that slides moves the cursor as usual. The motion sensors run only while the touchpad is in use and are turned off after 30 seconds, to save the remote's battery.
+
 ## Diagnostics
 
 ```sh
@@ -131,6 +135,8 @@ scripts/build.sh Probe && open dist/ARemoteProbe.app
 ```
 
 The probe shows raw button and touchpad events and the state of the permissions. Quit ARemote before you open it.
+
+It also lists every HID interface of the remote and listens to its motion sensors. They are silent until you tick “Motion sensors on”; the probe turns them off again when you untick it or quit, because they use up the battery. Raw sensor reports go to `~/Library/Logs/ARemote/motion.log`.
 
 ## Structure
 
