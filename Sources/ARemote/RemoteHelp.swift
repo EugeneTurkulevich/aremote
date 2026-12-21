@@ -42,7 +42,7 @@ struct RemoteHelp {
                 Line(text: tr("In the menu and the app list: select")),
             ],
             .menu: [
-                Line(text: action(.menu)),
+            ] + Self.byMode(profile, .menu) + [
                 Line(variant: .hold, text: tr("List of open apps")),
             ],
             .tv: [
@@ -52,7 +52,10 @@ struct RemoteHelp {
             ],
             .siri: [
                 Line(text: tr("Trackpad or remote mode")),
-            ] + (profile.mode(fullScreen: true) == profile.mode ? [] : [
+            ] + (profile.playerWindowMode != nil ? [
+                Line(text: tr("This app: %@ in the library, %@ while a film plays",
+                              Self.name(profile.mode), Self.name(profile.mode(fullScreen: false, playerWindow: true)))),
+            ] : profile.mode(fullScreen: true) == profile.mode ? [] : [
                 Line(text: tr("This app: %@ in a window, %@ on the full screen", Self.name(profile.mode), Self.name(profile.mode(fullScreen: true)))),
             ]) + [
                 Line(variant: .twice, text: zoomEverything ? tr("Zoom only dialogs and menus") : tr("Zoom everything")),
@@ -92,6 +95,8 @@ struct RemoteHelp {
     static func describe(_ action: Action) -> String {
         switch action {
         case .none: return tr("nothing")
+        case .click: return tr("click")
+        case .closePlayer: return tr("close the player window, Esc elsewhere")
         case .fullScreen: return tr("full screen")
         case let .media(key), let .player(key):
             switch key {
@@ -102,6 +107,7 @@ struct RemoteHelp {
             case .previous: return tr("previous track")
             }
         case let .key(key, modifiers):
+            if key.name == "[", modifiers == [.cmd] { return tr("back (⌘[)") }   // the same in every browser
             let symbols: [(Action.Modifier, String)] = [(.ctrl, "⌃"), (.alt, "⌥"), (.shift, "⇧"), (.cmd, "⌘")]
             return tr("key %@", symbols.filter { modifiers.contains($0.0) }.map(\.1).joined() + glyph(key.name))
         }

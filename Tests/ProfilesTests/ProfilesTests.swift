@@ -7,7 +7,7 @@ private func tempURL() -> URL {
 }
 
 @Test func actionTextRoundTrips() {
-    for text in ["none", "fullscreen", "media:next", "player:playPause", "key:left", "key:cmd+alt+p"] { #expect(Action(text)?.text == text) }
+    for text in ["none", "click", "closeplayer", "fullscreen", "media:next", "player:playPause", "key:left", "key:cmd+alt+p"] { #expect(Action(text)?.text == text) }
     for text in ["", "key:", "key:foo+left", "key:cmd+", "media:boom", "player:volumeUp", "left"] { #expect(Action(text) == nil, "\(text)") }
 }
 
@@ -101,8 +101,10 @@ func brokenFileKeepsBuiltInProfiles(_ json: String) throws {
     let store = ProfileStore(url: tempURL())
     #expect(store.profile(for: "com.apple.finder").action(.playPause, in: .trackpad).text == "key:return")
     #expect(store.profile(for: "com.apple.finder").action(.playPause, in: .remote).text == "media:playPause")
-    #expect(store.profile(for: "x", site: "youtube.com").action(.playPause, in: .trackpad).text == "key:k")
-    #expect(store.profile(for: "com.colliderli.iina").action(.playPause, in: .trackpad).text == "key:space")
+    #expect(store.profile(for: "x", site: "youtube.com").action(.playPause, in: .trackpad).text == "click")
+    #expect(store.profile(for: "com.colliderli.iina").action(.playPause, in: .trackpad).text == "click")
+    #expect(store.profile(for: "com.spotify.client").action(.playPause, in: .trackpad).text == "click")
+    #expect(store.profile(for: "com.apple.Keynote").action(.playPause, in: .trackpad).text == "key:cmd+alt+p")   // its own key
     #expect(store.profile(for: "com.apple.finder").action(.menu, in: .trackpad).text == "key:escape")
 }
 
@@ -122,4 +124,41 @@ func brokenFileKeepsBuiltInProfiles(_ json: String) throws {
     #expect(p.mode(fullScreen: true) == .remote)
     let plain = try JSONDecoder().decode([Profile].self, from: Data(#"[{"name": "M", "apps": [], "mode": "remote", "actions": {}}]"#.utf8))[0]
     #expect(plain.fullScreenMode == nil && plain.mode(fullScreen: true) == .remote)
+}
+
+@Test func menuGoesBackOnVideoSitesInAWindowOnly() {
+    let store = ProfileStore(url: tempURL())
+    for site in ["youtube.com", "netflix.com"] {
+        #expect(store.profile(for: "x", site: site).action(.menu, in: .trackpad).text == "key:cmd+[")
+        #expect(store.profile(for: "x", site: site).action(.menu, in: .remote).text == "key:escape")
+    }
+    let youtube = store.profile(for: "x", site: "youtube.com")
+    #expect(youtube.action(.playPause, in: .remote).text == "key:k")
+}
+
+@Test func modeActionsAreReadAndChecked() throws {
+    let dir = tempURL().deletingLastPathComponent()
+    defer { try? FileManager.default.removeItem(at: dir) }
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let url = dir.appendingPathComponent("profiles.json")
+    try #"[{"name": "Mine", "apps": ["a"], "mode": "remote", "actions": {}, "remoteActions": {"menu": "key:q"}}]"#.write(to: url, atomically: true, encoding: .utf8)
+    let store = ProfileStore(url: url)
+    #expect(store.error == nil && store.profile(for: "a").action(.menu, in: .remote).text == "key:q")
+    #expect(store.profile(for: "a").action(.menu, in: .trackpad).text == "key:escape")
+    try #"[{"name": "Bad", "apps": ["a"], "mode": "remote", "actions": {}, "trackpadActions": {"meny": "key:q"}}]"#.write(to: url, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.modificationDate: Date() + 5], ofItemAtPath: url.path)
+    store.reloadIfChanged()
+    #expect(store.error == "unknown input \"meny\"")
+}
+
+@Test func appleTVClosesItsPlayerWindowWithMenu() {
+    let store = ProfileStore(url: tempURL())
+    let tv = store.profile(for: "com.apple.TV")
+    #expect(tv.name == "Apple TV")
+    #expect(tv.action(.menu, in: .trackpad).text == "closeplayer")
+    #expect(tv.action(.menu, in: .remote).text == "closeplayer")   // it leaves the full screen with Escape itself
+    #expect(tv.mode(fullScreen: false) == .trackpad && tv.mode(fullScreen: true) == .remote)
+    #expect(tv.mode(fullScreen: false, playerWindow: true) == .remote)
+    #expect(store.profile(for: "com.colliderli.iina").mode(fullScreen: false, playerWindow: true) == .trackpad)
+    #expect(store.profile(for: "com.colliderli.iina").action(.menu, in: .trackpad).text == "key:escape")
 }

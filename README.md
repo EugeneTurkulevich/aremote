@@ -99,6 +99,7 @@ It takes priority over the built-in profiles, which still cover the apps it does
 - **`mode`**: `trackpad` or `remote`.
 - **`fullScreenMode`**: the mode while the app's full-screen window is in front; without it, the same as `mode`.
 - **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`, and `selectLeft` and `selectRight` for a click at the left or right quarter of the touchpad. Anything missing comes from the default profile; a click at the edges that no profile names does what `select` does. In trackpad mode `playPause` is Return unless the app's own profile names it.
+- **`trackpadActions`**, **`remoteActions`**: the same inputs, only in that mode, before `actions`. On YouTube and Netflix, Menu goes back (`key:cmd+[`) in a window, in trackpad mode, and stays Escape on the full screen, which leaves it; in Apple TV it closes the window a film plays in (`closeplayer`), but not the library.
 
 | Action | Meaning |
 |---|---|
@@ -107,6 +108,8 @@ It takes priority over the built-in profiles, which still cover the apps it does
 | `player:playPause` | a command to the active player, Music or Spotify (`playPause`, `next`, `previous`) |
 | `fullscreen` | enter or leave full screen in the active window |
 | `none` | nothing |
+| `click` | a left click where the cursor is |
+| `closeplayer` | close the window in front if it has no title, as a player's window; Escape otherwise |
 
 For all key names, see `codes` in `Sources/Profiles/Action.swift`.
 

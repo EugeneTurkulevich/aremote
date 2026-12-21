@@ -14,61 +14,90 @@ public struct Profile: Codable {
     public let apps: [String]              // bundle IDs, or "site:netflix.com" for web apps
     public let mode: Mode                  // chosen when the app comes to the front
     public let fullScreenMode: Mode?       // while its full-screen window is in front; nil: the same as `mode`
+    public let playerWindowMode: Mode?     // while a window without a title is in front, as Apple TV plays a film in
     public let actions: [String: Action]   // Input name -> action; anything missing uses the fallback
+    /// Only in that mode, before `actions`.
+    public let trackpadActions: [String: Action]?, remoteActions: [String: Action]?
 
-    public func action(_ input: Input) -> Action {
-        actions[input.rawValue] ?? Self.fallback.actions[input.rawValue] ?? input.standIn.map(action) ?? .none
-    }
+    func actions(in mode: Mode) -> [String: Action] { (mode == .trackpad ? trackpadActions : remoteActions) ?? [:] }
 
-    /// In trackpad mode Play confirms, like Return, unless the app's profile has a key of its own for it:
-    /// a video site or a presentation still needs Play to play.
+    /// The app's own profile first, then the default one; in each, what is set for the mode comes before the rest.
+    /// So the default one may let Play confirm in trackpad mode, while a video site keeps its own play key.
     public func action(_ input: Input, in mode: Mode) -> Action {
-        let own = self.name != Self.fallback.name || !apps.isEmpty ? actions[input.rawValue] : nil
-        if input == .playPause, mode == .trackpad, own == nil { return Action("key:return")! }
-        return action(input)
+        let key = input.rawValue
+        return actions(in: mode)[key] ?? actions[key] ?? Self.fallback.actions(in: mode)[key] ?? Self.fallback.actions[key]
+            ?? input.standIn.map { action($0, in: mode) } ?? .none
     }
 
-    init(name: String, version: Int?, apps: [String], mode: Mode, fullScreenMode: Mode? = nil, actions: [String: Action]) {
+    /// In remote mode, where the profile's actions matter most.
+    public func action(_ input: Input) -> Action { action(input, in: .remote) }
+
+    init(name: String, version: Int?, apps: [String], mode: Mode, fullScreenMode: Mode? = nil, playerWindowMode: Mode? = nil,
+         actions: [String: Action], trackpadActions: [String: Action]? = nil, remoteActions: [String: Action]? = nil) {
         self.name = name
         self.version = version
         self.apps = apps
         self.mode = mode
         self.fullScreenMode = fullScreenMode
+        self.playerWindowMode = playerWindowMode
         self.actions = actions
+        self.trackpadActions = trackpadActions
+        self.remoteActions = remoteActions
     }
 
-    private init(_ name: String, v version: Int? = nil, _ apps: [String], _ mode: Mode, fullScreen: Mode? = nil, _ actions: [Input: String]) {
-        self.init(name: name, version: version, apps: apps, mode: mode, fullScreenMode: fullScreen,
-                  actions: Dictionary(uniqueKeysWithValues: actions.map { ($0.rawValue, Action($1)!) }))
+    private init(_ name: String, v version: Int? = nil, _ apps: [String], _ mode: Mode, fullScreen: Mode? = nil, player: Mode? = nil,
+                 _ actions: [Input: String], trackpad: [Input: String]? = nil) {
+        func parse(_ a: [Input: String]) -> [String: Action] { Dictionary(uniqueKeysWithValues: a.map { ($0.rawValue, Action($1)!) }) }
+        self.init(name: name, version: version, apps: apps, mode: mode, fullScreenMode: fullScreen, playerWindowMode: player,
+                  actions: parse(actions), trackpadActions: trackpad.map(parse))
     }
 
-    public func mode(fullScreen: Bool) -> Mode { fullScreen ? fullScreenMode ?? mode : mode }
+    /// Every input the profile names, in any mode: for checking the user's file.
+    var inputNames: [String] { Array(actions.keys) + (trackpadActions?.keys.map { $0 } ?? []) + (remoteActions?.keys.map { $0 } ?? []) }
+
+    /// The full screen first: a player's window may be on it too.
+    public func mode(fullScreen: Bool, playerWindow: Bool = false) -> Mode {
+        fullScreen ? fullScreenMode ?? mode : playerWindow ? playerWindowMode ?? mode : mode
+    }
 
     /// Versions are not compared.
     func hasSameContent(as other: Profile) -> Bool {
         name == other.name && Set(apps) == Set(other.apps) && mode == other.mode && fullScreenMode == other.fullScreenMode
-            && actions == other.actions
+            && playerWindowMode == other.playerWindowMode
+            && actions == other.actions && (trackpadActions ?? [:]) == (other.trackpadActions ?? [:])
+            && (remoteActions ?? [:]) == (other.remoteActions ?? [:])
     }
 
+    /// In trackpad mode Play confirms, like Return: a video site or a presentation names its own play key.
     public static let fallback = Profile("Default", [], .trackpad, [
         .up: "key:up", .down: "key:down", .left: "key:left", .right: "key:right",
         .select: "key:return", .menu: "key:escape", .playPause: "media:playPause",
         .fullScreen: "fullscreen",
-    ])
+    ], trackpad: [.playPause: "key:return"])
 
     public static let builtIn = [
         // A click at the edges: the media keys, which go back to the start first, like the keys of the keyboard.
         // Video: the cursor in a window, to pick a file or an episode; the remote while it plays on the whole screen.
-        Profile("Video", v: 3, ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"], .trackpad, fullScreen: .remote,
-                [.select: "key:space", .playPause: "key:space", .selectLeft: "media:previous", .selectRight: "media:next"]),
-        Profile("Music", v: 2, ["com.apple.Music", "com.spotify.client"], .remote,
+        // Players with the cursor: Play clicks, to pick an episode or a playlist without moving the thumb to the touchpad.
+        Profile("Video", v: 5, ["com.colliderli.iina", "com.apple.QuickTimePlayerX"], .trackpad, fullScreen: .remote,
+                [.select: "key:space", .playPause: "key:space", .selectLeft: "media:previous", .selectRight: "media:next"],
+                trackpad: [.playPause: "click"]),
+        // Like Video, but a film plays in a window of its own, without a title: the remote there too, and Menu closes
+        // that window, not the library, which brings the cursor back.
+        Profile("Apple TV", v: 3, ["com.apple.TV"], .trackpad, fullScreen: .remote, player: .remote,
+                [.select: "key:space", .playPause: "key:space", .selectLeft: "media:previous", .selectRight: "media:next",
+                 .menu: "closeplayer"],
+                trackpad: [.playPause: "click"]),
+        Profile("Music", v: 3, ["com.apple.Music", "com.spotify.client"], .remote,
                 [.left: "player:previous", .right: "player:next", .up: "media:volumeUp", .down: "media:volumeDown",
-                 .select: "player:playPause", .playPause: "player:playPause", .selectLeft: "media:previous", .selectRight: "media:next"]),
+                 .select: "player:playPause", .playPause: "player:playPause", .selectLeft: "media:previous", .selectRight: "media:next"],
+                trackpad: [.playPause: "click"]),
         // Web apps. They cannot be scripted, so use the sites' own shortcuts.
-        Profile("YouTube", v: 2, ["site:youtube.com"], .trackpad, fullScreen: .remote,
-                [.select: "key:k", .playPause: "key:k", .fullScreen: "key:f"]),
-        Profile("Netflix", v: 2, ["site:netflix.com"], .trackpad, fullScreen: .remote,
-                [.select: "key:space", .playPause: "key:space", .fullScreen: "key:f"]),
+        // Video sites: in a window Menu goes back, like in the browser; on the full screen it stays Escape, which leaves it.
+        Profile("YouTube", v: 4, ["site:youtube.com"], .trackpad, fullScreen: .remote,
+                [.select: "key:k", .playPause: "key:k", .fullScreen: "key:f"], trackpad: [.menu: "key:cmd+[", .playPause: "click"]),
+        Profile("Netflix", v: 4, ["site:netflix.com"], .trackpad, fullScreen: .remote,
+                [.select: "key:space", .playPause: "key:space", .fullScreen: "key:f"], trackpad: [.menu: "key:cmd+[", .playPause: "click"]),
         Profile("YouTube Music", v: 1, ["site:music.youtube.com"], .trackpad,
                 [.left: "key:k", .right: "key:j", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "key:space", .playPause: "key:space"]),

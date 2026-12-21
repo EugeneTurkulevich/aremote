@@ -67,12 +67,31 @@ private func update(_ mine: Profile, from old: Profile, to new: Profile) -> Prof
         "\(p.name) \(p.version ?? 0) " + SHA256.hash(data: try encoder.encode(p)).prefix(4).map { String(format: "%02x", $0) }.joined()
     }
     let known = [
-        "Video 3 369e03e5",
-        "Music 2 8115ed61",
-        "YouTube 2 7e4e796a",
-        "Netflix 2 c4373a02",
+        "Video 5 9f288633",
+        "Apple TV 3 7f44291b",
+        "Music 3 ddc1d52b",
+        "YouTube 4 3b6e6d7b",
+        "Netflix 4 65b8ae46",
         "YouTube Music 1 61d496a1",
         "Presentation 1 bda092b1",
     ]
     #expect(now == known, "raise the version of the changed profile, then put the new line here")
+}
+
+@Test func modeActionsMergeLikeTheOthers() {
+    func p(_ v: Int, _ trackpad: [String: String]?) -> Profile {
+        Profile(name: "P", version: v, apps: ["a"], mode: .trackpad, actions: [:], trackpadActions: trackpad?.mapValues { Action($0)! })
+    }
+    let old = p(1, ["menu": "key:escape"]), new = p(2, ["menu": "key:cmd+[", "playPause": "key:k"])
+    let mine = p(1, ["menu": "key:q"])
+    let r = ProfileUpdate.merge(user: [mine], base: [old], builtIn: [new]).user[0]
+    #expect(r.trackpadActions?["menu"]?.text == "key:q")          // the user's change stays
+    #expect(r.trackpadActions?["playPause"]?.text == "key:k")     // what is new comes in
+}
+
+@Test func appleTVLeavesTheCopyOfVideo() {
+    let apps = ["com.colliderli.iina", "com.apple.QuickTimePlayerX", "com.apple.TV"]
+    let copy = Profile(name: "Video", version: 4, apps: apps, mode: .trackpad, actions: [:])
+    let r = ProfileUpdate.merge(user: [copy], base: [copy], builtIn: Profile.builtIn)
+    #expect(!r.user[0].apps.contains("com.apple.TV"))
 }

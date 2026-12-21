@@ -96,6 +96,13 @@ final class EventOutput {
     func perform(_ action: Action, app: String) {
         switch action {
         case .none: break
+        case .click:
+            // Like a finger: down and up at the same moment are not taken for an ordinary click everywhere.
+            press(.left)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in self?.release(.left) }
+        case .closePlayer:
+            let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            if pid.map(FullScreen.closeUntitledWindow) != true { perform(Action("key:escape")!, app: app) }
         case .fullScreen:
             if !FullScreen.toggleActiveWindow() { perform(Action("key:ctrl+cmd+f")!, app: app) }
         case let .media(key): media(key)
@@ -137,6 +144,9 @@ final class EventOutput {
 
     private func mouse(_ type: CGEventType, _ button: CGMouseButton, _ p: CGPoint) {
         let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: button)
+        // Not the modifiers of the shared state: a key we have just sent with Command leaves it there for a moment,
+        // and a Command click opens a link in a new window.
+        e?.flags = []
         e?.setIntegerValueField(.mouseEventClickState, value: clickCount)
         e?.post(tap: clickTap)
     }

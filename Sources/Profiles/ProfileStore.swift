@@ -29,7 +29,7 @@ public final class ProfileStore {
         do {
             let new = try JSONDecoder().decode([Profile].self, from: Data(contentsOf: url))
             let known = Set(Profile.Input.allCases.map(\.rawValue))
-            if let bad = new.flatMap(\.actions.keys).first(where: { !known.contains($0) }) {
+            if let bad = new.flatMap(\.inputNames).first(where: { !known.contains($0) }) {
                 error = "unknown input \"\(bad)\""
                 return false
             }

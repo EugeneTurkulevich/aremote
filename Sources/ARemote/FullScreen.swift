@@ -102,6 +102,20 @@ enum FullScreen {
         return AXUIElementPerformAction(button, kAXPressAction as CFString) == .success
     }
 
+    /// A player's window has no title, the app's main one has its name.
+    static func untitledWindowInFocus(of pid: pid_t) -> Bool {
+        guard let window = currentWindow(of: pid) else { return false }
+        var title: CFTypeRef?
+        return AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &title) == .success && (title as? String)?.isEmpty == true
+    }
+
+    /// Closes the window in focus only if it is a player's, and not on the full screen: there Escape leaves it first.
+    static func closeUntitledWindow(of pid: pid_t) -> Bool {
+        guard untitledWindowInFocus(of: pid), let window = currentWindow(of: pid), !isShowing(pid),
+              let button = element(window, kAXCloseButtonAttribute) else { return false }
+        return AXUIElementPerformAction(button, kAXPressAction as CFString) == .success
+    }
+
     /// The window the app has or would have in focus, in any Space.
     private static func currentWindow(of pid: pid_t) -> AXUIElement? {
         let app = AXUIElementCreateApplication(pid)

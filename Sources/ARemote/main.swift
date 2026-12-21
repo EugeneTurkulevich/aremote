@@ -34,8 +34,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         SwipeEngine { x in edge(x) == nil ? (step, 0) : (7, swipeHold) }
     }
     private var isFullScreen = false   // the active app's full-screen window is in front
+    private var isPlayerWindow = false   // its window in focus has no title, as a player's
+    private let focus = FocusWatch()
     private var touchX: Double?   // where the finger is now, for a click
-    private var fingers = 0   // on the touchpad now: a click with two is a right click, like on a Mac
+    private var fingers = ClickFingers()   // on the touchpad now: a click with two is a right click, like on a Mac
     private var clickedButton = CGMouseButton.left   // released with the touchpad, whatever the fingers do meanwhile
     private var siriPressed: DispatchWorkItem?   // Siri released once, waiting for a second press
     private var touchpadOn = (UserDefaults.standard.object(forKey: "touchpadOn") ?? UserDefaults.standard.object(forKey: "touchpadAtStart")) as? Bool ?? true {
@@ -89,6 +91,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated),
                                                           name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        focus.onChange = { [unowned self] in focusChanged() }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(spaceChanged),
                                                           name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         activate(NSWorkspace.shared.frontmostApplication)
@@ -118,8 +121,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .map { PointerEngine.Contact(id: $0.id, x: Double($0.x), y: Double($0.y)) }
         if !contacts.isEmpty { zoom.remoteUsed() }
         touchX = contacts.count == 1 ? contacts[0].x : nil
-        fingers = contacts.count
         let time = touches.first?.timestamp ?? 0
+        fingers.frame(contacts, time: time)
         let overlay = screenMenu.isOpen || keyboard.isOpen || switcher.isOpen
         guard touchpadOn || overlay else { return }   // the menu and the keyboard cannot do without it
         guard mode == .trackpad, !overlay else {
@@ -192,7 +195,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch button {
         case .touchpad where !touchpadOn: break
         case .touchpad where mode == .trackpad:
-            if down { clickedButton = fingers >= 2 ? .right : .left }
+            if down {
+                clickedButton = fingers.isTwoFingers ? .right : .left
+                logger.notice("click \(self.clickedButton == .right ? "right" : "left", privacy: .public): \(self.fingers.description, privacy: .public)")
+            }
             click(clickedButton, down)
         case .touchpad:
             swipe.clickChanged()
@@ -382,12 +388,35 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             reportedUpdate = store.updated
             logger.notice("profiles brought up to date: \(self.reportedUpdate, privacy: .public)")
         }
+        // Only where it matters: asking an app about its windows can take a moment.
+        focus.watch(profile.playerWindowMode == nil ? nil : NSWorkspace.shared.frontmostApplication?.processIdentifier)
         isFullScreen = Self.fullScreenInFront()
-        setMode(chosenModes[modeKey] ?? profile.mode(fullScreen: isFullScreen))
+        isPlayerWindow = playerWindowInFront()
+        setMode(chosenModes[modeKey] ?? profile.mode(fullScreen: isFullScreen, playerWindow: isPlayerWindow))
     }
 
-    /// A mode chosen by hand belongs to the app in a window, or to it on the whole screen.
-    private var modeKey: String { frontID + (isFullScreen ? " full screen" : "") }
+    /// A mode chosen by hand belongs to the app in a window, in a player's window, or on the whole screen.
+    private var modeKey: String { frontID + (isFullScreen ? " full screen" : isPlayerWindow ? " player" : "") }
+
+    private func playerWindowInFront() -> Bool {
+        guard profile.playerWindowMode != nil, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return false }
+        return FullScreen.untitledWindowInFocus(of: pid)
+    }
+
+    /// A film opened in its own window, or that window closed.
+    private func focusChanged() {
+        updateWindows()
+        // The app may report the new window a moment later.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.updateWindows() }
+    }
+
+    private func updateWindows() {
+        let player = playerWindowInFront()
+        guard player != isPlayerWindow else { return }
+        isPlayerWindow = player
+        logger.notice("player window \(player) for \(self.frontID, privacy: .public)")
+        setMode(chosenModes[modeKey] ?? profile.mode(fullScreen: isFullScreen, playerWindow: player))
+    }
 
     private static func fullScreenInFront() -> Bool {
         NSWorkspace.shared.frontmostApplication.map { FullScreen.isShowing($0.processIdentifier) } ?? false
@@ -405,7 +434,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard now != isFullScreen else { return }
         isFullScreen = now
         logger.notice("full screen \(now) for \(self.frontID, privacy: .public)")
-        setMode(chosenModes[modeKey] ?? profile.mode(fullScreen: now))
+        setMode(chosenModes[modeKey] ?? profile.mode(fullScreen: now, playerWindow: isPlayerWindow))
     }
 
     private func toggleMode() {

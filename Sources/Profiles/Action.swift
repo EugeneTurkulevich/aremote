@@ -1,7 +1,9 @@
-/// What a button or swipe does. Text form: "none", "fullscreen", "media:next", "player:next", "key:cmd+shift+left".
+/// What a button or swipe does. Text form: "none", "click", "fullscreen", "media:next", "player:next", "key:cmd+shift+left".
 /// "media" is a media key: macOS picks the app. "player" goes to the active app itself (Music, Spotify).
 public enum Action: Equatable {
     case none
+    case click        // the left button, where the cursor is
+    case closePlayer  // the window in focus if it has no title, as a player's window, and is not on the full screen; Escape otherwise
     case fullScreen   // of the active window
     case media(MediaKey)
     case player(MediaKey)
@@ -30,7 +32,7 @@ public enum Action: Equatable {
     /// Virtual key codes: positions on the keyboard, so they do not depend on the input language.
     static let codes: [String: UInt16] = [
         "left": 123, "right": 124, "down": 125, "up": 126,
-        "return": 36, "tab": 48, "space": 49, "delete": 51, "escape": 53,
+        "return": 36, "tab": 48, "[": 33, "]": 30, "space": 49, "delete": 51, "escape": 53,
         "home": 115, "pageup": 116, "end": 119, "pagedown": 121,
         "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11,
         "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32, "i": 34, "p": 35,
@@ -40,6 +42,8 @@ public enum Action: Equatable {
     public init?(_ text: String) {
         if text == "none" { self = .none; return }
         if text == "fullscreen" { self = .fullScreen; return }
+        if text == "click" { self = .click; return }
+        if text == "closeplayer" { self = .closePlayer; return }
         let parts = text.split(separator: ":", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return nil }
         switch parts[0] {
@@ -62,6 +66,8 @@ public enum Action: Equatable {
     public var text: String {
         switch self {
         case .none: "none"
+        case .click: "click"
+        case .closePlayer: "closeplayer"
         case .fullScreen: "fullscreen"
         case let .media(key): "media:\(key.rawValue)"
         case let .player(key): "player:\(key.rawValue)"

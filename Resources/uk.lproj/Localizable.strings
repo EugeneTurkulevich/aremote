@@ -6,11 +6,14 @@
 "At the left edge: %@" = "Біля лівого краю: %@";
 "At the right edge: %@" = "Біля правого краю: %@";
 "arrow keys %@" = "стрілки %@";
+"back (⌘[)" = "назад (⌘[)";
 "Brightness" = "Яскравість";
 "Brightness: %@" = "Яскравість: %@";
 "Buttons of the remote" = "Кнопки пульта";
 "Cinema mode for full-screen video" = "Кінорежим для повноекранного відео";
 "Click; press and move to drag" = "Клік; натиснути й вести: перетягування";
+"click" = "клік";
+"close the player window, Esc elsewhere" = "закрити вікно програвання, деінде Esc";
 "Close window" = "Закрити вікно";
 "Close window: %@" = "Закрити вікно: %@";
 "Cursor speed" = "Швидкість курсора";
@@ -89,6 +92,7 @@
 "The remote is connected" = "Пульт підключено";
 "the remote wakes it" = "будить пульт";
 "This app: %@ in a window, %@ on the full screen" = "Ця програма: у вікні %@, на весь екран %@";
+"This app: %@ in the library, %@ while a film plays" = "Ця програма: у бібліотеці %@, поки грає фільм — %@";
 "This menu" = "Це меню";
 "Touchpad" = "Тачпад";
 "Touchpad click" = "Натиск тачпада";
