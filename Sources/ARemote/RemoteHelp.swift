@@ -33,6 +33,7 @@ struct RemoteHelp {
             ],
             .click: off + [
                 Line(mode: .trackpad, text: tr("Click; press and move to drag")),
+                Line(mode: .trackpad, text: tr("With two fingers: right click")),
                 Line(mode: .remote, text: action(.select)),
             ] + (profile.action(.selectLeft) == profile.action(.select) && profile.action(.selectRight) == profile.action(.select) ? [] : [
                 Line(mode: .remote, text: tr("At the left edge: %@", action(.selectLeft))),
@@ -41,8 +42,7 @@ struct RemoteHelp {
                 Line(text: tr("In the menu and the app list: select")),
             ],
             .menu: [
-                Line(mode: .trackpad, text: tr("Right click")),
-                Line(mode: .remote, text: action(.menu)),
+                Line(text: action(.menu)),
                 Line(variant: .hold, text: tr("List of open apps")),
             ],
             .tv: [
@@ -56,8 +56,7 @@ struct RemoteHelp {
                 Line(variant: .twice, text: zoomEverything ? tr("Zoom only dialogs and menus") : tr("Zoom everything")),
                 Line(variant: .hold, text: touchpadOn ? tr("Turn the touchpad off") : tr("Turn the touchpad on")),
             ],
-            .playPause: [
-                Line(text: action(.playPause)),
+            .playPause: Self.byMode(profile, .playPause) + [
                 Line(variant: .hold, text: action(.fullScreen)),
                 Line(text: tr("In the menu and the app list: select")),
             ],
@@ -67,6 +66,13 @@ struct RemoteHelp {
                 Line(text: tr("In Mission Control: switch Spaces")),
             ],
         ]
+    }
+
+    /// One line when both modes do the same, one for each mode otherwise.
+    private static func byMode(_ p: Profile, _ input: Profile.Input) -> [Line] {
+        let (trackpad, remote) = (p.action(input, in: .trackpad), p.action(input, in: .remote))
+        return trackpad == remote ? [Line(text: describe(remote))]
+            : [Line(mode: .trackpad, text: describe(trackpad)), Line(mode: .remote, text: describe(remote))]
     }
 
     /// Two swipes in one line; plain arrows stay arrows.

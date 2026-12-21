@@ -96,3 +96,12 @@ func brokenFileKeepsBuiltInProfiles(_ json: String) throws {
     let keynote = store.profile(for: "com.apple.Keynote")
     #expect(keynote.action(.selectLeft) == keynote.action(.select))
 }
+
+@Test func playConfirmsInTrackpadModeUnlessTheProfileHasItsOwnKey() {
+    let store = ProfileStore(url: tempURL())
+    #expect(store.profile(for: "com.apple.finder").action(.playPause, in: .trackpad).text == "key:return")
+    #expect(store.profile(for: "com.apple.finder").action(.playPause, in: .remote).text == "media:playPause")
+    #expect(store.profile(for: "x", site: "youtube.com").action(.playPause, in: .trackpad).text == "key:k")
+    #expect(store.profile(for: "com.colliderli.iina").action(.playPause, in: .trackpad).text == "key:space")
+    #expect(store.profile(for: "com.apple.finder").action(.menu, in: .trackpad).text == "key:escape")
+}

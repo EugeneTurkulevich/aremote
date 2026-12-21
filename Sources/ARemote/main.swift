@@ -35,6 +35,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     private var fullScreenWatch: Timer?
     private var touchX: Double?   // where the finger is now, for a click
+    private var fingers = 0   // on the touchpad now: a click with two is a right click, like on a Mac
+    private var clickedButton = CGMouseButton.left   // released with the touchpad, whatever the fingers do meanwhile
     private var siriPressed: DispatchWorkItem?   // Siri released once, waiting for a second press
     private var touchpadOn = (UserDefaults.standard.object(forKey: "touchpadOn") ?? UserDefaults.standard.object(forKey: "touchpadAtStart")) as? Bool ?? true {
         didSet { UserDefaults.standard.set(touchpadOn, forKey: "touchpadOn") }
@@ -114,6 +116,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             .map { PointerEngine.Contact(id: $0.id, x: Double($0.x), y: Double($0.y)) }
         if !contacts.isEmpty { zoom.remoteUsed() }
         touchX = contacts.count == 1 ? contacts[0].x : nil
+        fingers = contacts.count
         let time = touches.first?.timestamp ?? 0
         let overlay = screenMenu.isOpen || keyboard.isOpen || switcher.isOpen
         guard touchpadOn || overlay else { return }   // the menu and the keyboard cannot do without it
@@ -186,18 +189,16 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         switch button {
         case .touchpad where !touchpadOn: break
-        case .touchpad where mode == .trackpad: click(.left, down)
+        case .touchpad where mode == .trackpad:
+            if down { clickedButton = fingers >= 2 ? .right : .left }
+            click(clickedButton, down)
         case .touchpad:
             swipe.clickChanged()
             // In players a click at the edges skips back or ahead.
             let edge = touchX.flatMap(Self.edge)
             if down { run(edge == .left ? .selectLeft : edge == .right ? .selectRight : .select) }
         case .menu:
-            press(button, down, short: { [unowned self] in
-                guard mode == .trackpad else { run(.menu); return }
-                click(.right, true)
-                click(.right, false)
-            }, long: { [unowned self] in
+            press(button, down, short: { [unowned self] in run(.menu) }, long: { [unowned self] in
                 output.releaseAll()
                 switcher.open()
                 swipe = Self.overlaySwipe(step: 5.5)
@@ -251,7 +252,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func run(_ input: Profile.Input) {
-        let action = profile.action(input)
+        let action = profile.action(input, in: mode)
         logger.notice("action \(input.rawValue, privacy: .public) -> \(action.text, privacy: .public) for \(self.frontID, privacy: .public)")
         if mode == .remote, let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier { watchFullScreenExit(pid) }
         output.perform(action, app: frontID)

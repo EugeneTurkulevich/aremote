@@ -19,6 +19,14 @@ public struct Profile: Codable {
         actions[input.rawValue] ?? Self.fallback.actions[input.rawValue] ?? input.standIn.map(action) ?? .none
     }
 
+    /// In trackpad mode Play confirms, like Return, unless the app's profile has a key of its own for it:
+    /// a video site or a presentation still needs Play to play.
+    public func action(_ input: Input, in mode: Mode) -> Action {
+        let own = self.name != Self.fallback.name || !apps.isEmpty ? actions[input.rawValue] : nil
+        if input == .playPause, mode == .trackpad, own == nil { return Action("key:return")! }
+        return action(input)
+    }
+
     init(name: String, version: Int?, apps: [String], mode: Mode, actions: [String: Action]) {
         self.name = name
         self.version = version

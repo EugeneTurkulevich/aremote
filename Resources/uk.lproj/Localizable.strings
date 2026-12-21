@@ -75,7 +75,6 @@
 "Quit" = "Вийти";
 "Remote touchpad" = "Тачпад пульта";
 "Remote: %@" = "Пульт: %@";
-"Right click" = "Правий клік";
 "Sleep and lock" = "Сон і блокування";
 "Slow" = "Повільно";
 "Sound" = "Звук";
@@ -104,6 +103,7 @@
 "Untitled" = "Без назви";
 "Video" = "Відео";
 "Volume" = "Гучність";
+"With two fingers: right click" = "Двома пальцями: правий клік";
 "Zoom dialogs and menus" = "Збільшення діалогів і меню";
 "Zoom everything" = "Збільшувати все";
 "Zoom everything in trackpad mode" = "Збільшувати все в режимі трекпада";

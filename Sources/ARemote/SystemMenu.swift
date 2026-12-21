@@ -24,8 +24,8 @@ final class SystemMenu {
 
     func root() -> [MenuItem] {
         findWebApps()   // for the next time: apps come and go
-        var items = [MenuItem(tr("Apps"), .symbol("square.grid.2x2"), .open(switchApps)),
-                     MenuItem(tr("Media"), .symbol("play.tv"), .open(media)),
+        var items = [MenuItem(tr("Media"), .symbol("play.tv"), .open(media)),
+                     MenuItem(tr("Apps"), .symbol("square.grid.2x2"), .open(switchApps)),
                      MenuItem(tr("Keyboard"), .symbol("keyboard"), .run(keyboard))]
         for app in runningApps() where ["com.spotify.client", "com.apple.Music"].contains(app.bundleIdentifier) {
             items.append(MenuItem(tr("%@: pause and tracks", name(app)), icon(app), .open { [unowned self] in player(app.bundleIdentifier!) }))

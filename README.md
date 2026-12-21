@@ -14,14 +14,14 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 |---|---|---|
 | Touchpad, one finger | cursor or arrow keys | |
 | Touchpad, two fingers | scroll (trackpad mode) | |
-| Touchpad click | click, drag, or the profile's action | |
-| Menu | right click or Escape | list of open apps (Cmd-Tab) |
+| Touchpad click | click, drag, or the profile's action; with two fingers: right click (trackpad mode) | |
+| Menu | the profile's action, usually Escape | list of open apps (Cmd-Tab) |
 | TV | on-screen menu; pressed twice: previous app | Mission Control |
 | Siri | trackpad / remote mode; pressed twice: zoom everything on or off | turn the touchpad off or on |
-| Play/Pause | play or pause the active player | full screen |
+| Play/Pause | play or pause the active player; in trackpad mode Return, unless the profile has its own key | full screen |
 | Volume | volume; switches Spaces in Mission Control, moves through the menu and the app list | repeat |
 
-**On-screen menu:** swipe or use the volume buttons to move, Play or click to select, Menu to go back, TV to close. On “Sound” and “Brightness”, swipe left or right to change the value. The menu has open apps, media, the keyboard, sound output, display brightness, files, sleep and closing a window. When the screen is wide enough, the menu moves to the left and a picture of the remote takes the rest of the width: beside each button it says what the button does in both modes, for a press, a double press and a long press, with the active app's profile.
+**On-screen menu:** swipe or use the volume buttons to move, Play or click to select, Menu to go back, TV to close. On “Sound” and “Brightness”, swipe left or right to change the value. The menu has media, open apps, the keyboard, sound output, display brightness, files, sleep and closing a window. When the screen is wide enough, the menu moves to the left and a picture of the remote takes the rest of the width: beside each button it says what the button does in both modes, for a press, a double press and a long press, with the active app's profile.
 
 **List of open apps:** swipe left or right or use the volume buttons to move, Play or click to switch, Menu or TV to cancel. It closes by itself after 10 seconds.
 
@@ -96,7 +96,7 @@ It takes priority over the built-in profiles, which still cover the apps it does
 - **`version`**: only in copies of built-in profiles. When ARemote brings a newer built-in profile, the copy is updated, but everything you have changed stays yours. The file as it was before goes to `profiles.previous.json`. Remove `version` from a changed profile and it will never be updated.
 - **`apps`**: a bundle ID, or `site:address` for Safari and Chrome web apps.
 - **`mode`**: `trackpad` or `remote`.
-- **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`, and `selectLeft` and `selectRight` for a click at the left or right quarter of the touchpad. Anything missing comes from the default profile; a click at the edges that no profile names does what `select` does.
+- **`actions`**: `up`, `down`, `left`, `right`, `select`, `menu`, `playPause`, `fullScreen`, and `selectLeft` and `selectRight` for a click at the left or right quarter of the touchpad. Anything missing comes from the default profile; a click at the edges that no profile names does what `select` does. In trackpad mode `playPause` is Return unless the app's own profile names it.
 
 | Action | Meaning |
 |---|---|
