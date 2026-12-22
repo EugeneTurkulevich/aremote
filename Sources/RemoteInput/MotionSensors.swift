@@ -56,6 +56,8 @@ public final class MotionSensors {
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
     private let queue = DispatchQueue(label: "local.aremote.motion")   // the driver waits for the remote's answer
     private var sensor: Sensor?
+    private static let maxSilence = 0.5   // s; running sensors report about 67 times a second
+    private var lastSign = 0.0            // s, of the last report or of switching the sensors on
 
     public init() {}
 
@@ -75,9 +77,17 @@ public final class MotionSensors {
         // As in ButtonSource, the manager itself is never opened: that would open every interface.
     }
 
-    /// Remembered and sent again when the remote reconnects.
+    /// Remembered and sent again when the remote reconnects. Call it repeatedly while the sensors are needed: a press
+    /// of Siri silences them, and the remote does not say so.
     public func setEnabled(_ on: Bool) {
-        guard on != isOn else { return }
+        guard on != isOn else {
+            if on, isConnected, ProcessInfo.processInfo.systemUptime - lastSign > Self.maxSilence {
+                onLog("motion sensors are silent, restarting them")
+                send(false)
+                send(true)
+            }
+            return
+        }
         isOn = on
         if isConnected { send(on) }
     }
@@ -101,13 +111,15 @@ public final class MotionSensors {
         let sensor = Sensor(d)
         IOHIDDeviceScheduleWithRunLoop(d, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         IOHIDDeviceRegisterInputReportWithTimeStampCallback(d, sensor.buffer, sensor.size, { ctx, _, _, _, _, bytes, length, time in
-            Unmanaged<MotionSensors>.fromOpaque(ctx!).takeUnretainedValue()
-                .onReport(Data(bytes: bytes, count: length), Double(time) * timebase)
+            let me = Unmanaged<MotionSensors>.fromOpaque(ctx!).takeUnretainedValue()
+            me.lastSign = ProcessInfo.processInfo.systemUptime
+            me.onReport(Data(bytes: bytes, count: length), Double(time) * timebase)
         }, Unmanaged.passUnretained(self).toOpaque())
         let r = IOHIDDeviceOpen(d, IOOptionBits(kIOHIDOptionsTypeNone))
         onLog("motion sensors open -> \(describe(r))")
         guard r == kIOReturnSuccess else { return }
         self.sensor = sensor
+        lastSign = ProcessInfo.processInfo.systemUptime + 0.5   // switched on only then, see below
         // The driver may still be starting when the interface appears.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, self.isConnected else { return }
@@ -116,9 +128,10 @@ public final class MotionSensors {
     }
 
     private func send(_ on: Bool) {
-        if on { UserDefaults.standard.set(true, forKey: Self.leftOnKey) }
+        if on { lastSign = ProcessInfo.processInfo.systemUptime }
         let state = on ? "on" : "off"
         queue.async { [weak self] in
+            if on { UserDefaults.standard.set(true, forKey: Self.leftOnKey) }   // here, in order with the removal below
             var it: io_iterator_t = 0
             IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AppleEmbeddedBluetoothSensors"), &it)
             defer { IOObjectRelease(it) }
