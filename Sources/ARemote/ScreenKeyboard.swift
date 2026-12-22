@@ -25,6 +25,7 @@ final class ScreenKeyboard {
     func open() {
         guard !isOpen else { return }
         isOpen = true
+        EscapeKey.start { [weak self] in self?.close() }
         model = KeyboardModel(layout: model.layout)
         let panel = holder.ready()
         if let f = activeScreen()?.visibleFrame {
@@ -84,6 +85,7 @@ final class ScreenKeyboard {
     func close() {
         guard isOpen else { return }
         isOpen = false
+        EscapeKey.stop()
         idle?.invalidate()
         watch?.invalidate()
         watch = nil
@@ -127,7 +129,7 @@ struct KeyboardView: View {
                 }
                 .frame(width: KeyboardModel.width * Self.unit)
             }
-            Text(tr("Play or click: type  ·  Siri: language, hold: move  ·  Menu or TV: close"))
+            Text(tr("Play or click: type  ·  Siri: language, hold: move  ·  Menu, TV or Esc: close"))
                 .font(.system(size: 13)).foregroundStyle(.secondary).frame(height: Self.footer)
         }
         .padding(Self.padding)

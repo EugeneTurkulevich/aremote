@@ -30,6 +30,7 @@ final class ScreenMenu {
     func open() {
         guard !isOpen else { return }
         isOpen = true
+        EscapeKey.start { [weak self] in self?.close() }
         nav = MenuNavigator(title: "ARemote", build)
         let panel = holder.ready()
         _ = helpHolder.ready()
@@ -40,6 +41,7 @@ final class ScreenMenu {
     func close() {
         guard isOpen else { return }
         isOpen = false
+        EscapeKey.stop()
         idle?.invalidate()
         nav = nil
         holder.panel.orderOut(nil)
@@ -108,7 +110,7 @@ final class ScreenMenu {
 }
 
 struct MenuView: View {
-    static let rows = 11, rowHeight = 50.0, header = 62.0, footer = 44.0, width = 600.0
+    static let rows = 12, rowHeight = 50.0, header = 62.0, footer = 44.0, width = 600.0
     let nav: MenuNavigator?
 
     static func size(_ nav: MenuNavigator) -> CGSize {
@@ -133,7 +135,7 @@ struct MenuView: View {
                     ForEach(Array(nav.visible(Self.rows)), id: \.self) { row(nav.page.items[$0], selected: $0 == nav.page.selection) }
                     Spacer(minLength: 0)
                 }
-                Text(tr("Play or click: select  ·  Menu: back  ·  TV: close"))
+                Text(tr("Play or click: select  ·  Menu: back  ·  TV or Esc: close"))
                     .font(.system(size: 13)).foregroundStyle(.secondary).frame(height: Self.footer)
             }
             .frame(width: Self.width, height: Self.size(nav).height)

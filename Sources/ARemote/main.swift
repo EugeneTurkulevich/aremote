@@ -91,7 +91,6 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         touch.onFrame = { [unowned self] in handle($0) }
         systemMenu.perform = { [output] in output.perform($0, app: $1) }
         FullScreen.pressArrow = { [output] right in output.perform(Action(right ? "key:ctrl+right" : "key:ctrl+left")!, app: "") }
-        systemMenu.missionControl = MissionControl.open
         systemMenu.keyboard = { [unowned self] in
             keyboard.open()
             swipe = SwipeEngine(step: 4.5)

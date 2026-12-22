@@ -5,7 +5,6 @@ import Profiles
 /// Contents of the on-screen menu.
 final class SystemMenu {
     var perform: (Action, String) -> Void = { _, _ in }   // action, target app
-    var missionControl: () -> Void = {}
     var keyboard: () -> Void = {}
     var airMouse: () -> Bool = { false }
     var toggleAirMouse: () -> Void = {}
@@ -44,7 +43,6 @@ final class SystemMenu {
                      adjust: volume == nil ? nil : AudioOutput.changeVolume, .open(sound)),
         ] + brightness() + [
             MenuItem(tr("Files"), .symbol("folder"), .open(places)),
-            MenuItem("Mission Control", .symbol("rectangle.3.group"), .run(missionControl)),
             MenuItem(tr("Sleep and lock"), .symbol("moon"), .open(power)),
         ] + close
     }
