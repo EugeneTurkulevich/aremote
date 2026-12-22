@@ -28,7 +28,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleExecutable</key><string>$NAME</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.1</string>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>27.0</string>
 <key>LSUIElement</key><$AGENT/>
 <key>NSAppleEventsUsageDescription</key><string>Lets the remote control the active player.</string>
 </dict></plist>

@@ -13,6 +13,7 @@ final class PanelHolder {
         if panel.windowNumber > 0, !panel.isOnActiveSpace {
             logger.notice("panel \(self.panel.windowNumber) is stuck in another Space, replacing it")
             panel.orderOut(nil)
+            (panel.contentView as? NSGlassEffectView)?.contentView = nil   // the new panel takes the same content
             panel = make()
         }
         return panel
@@ -23,17 +24,25 @@ final class PanelHolder {
 func makeOverlay(_ content: NSView) -> NSPanel {
     let p = makeClearPanel(level: .popUpMenu)
     p.appearance = NSAppearance(named: .darkAqua)
-    let back = NSVisualEffectView()
-    back.material = .hudWindow
-    back.state = .active
-    back.wantsLayer = true
-    back.layer?.cornerRadius = 22
-    back.layer?.masksToBounds = true
-    content.frame = back.bounds   // it may come from a replaced panel with another size
+    // Over a white page the glass alone is too light for the dimmed texts, and its tintColor does not darken it.
+    let shade = NSView()
+    shade.wantsLayer = true
+    shade.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
+    shade.layer?.cornerRadius = 22
+    content.frame = shade.bounds   // it may come from a replaced panel with another size
     content.autoresizingMask = [.width, .height]
-    back.addSubview(content)
-    p.contentView = back
+    shade.addSubview(content)
+    p.contentView = makeGlass(shade, cornerRadius: 22)
     return p
+}
+
+/// The system Liquid Glass around `content`. It follows the glass and accessibility settings of macOS by itself.
+func makeGlass(_ content: NSView, cornerRadius: CGFloat) -> NSGlassEffectView {
+    let glass = NSGlassEffectView()
+    glass.style = .regular
+    glass.cornerRadius = cornerRadius
+    glass.contentView = content
+    return glass
 }
 
 func makeClearPanel(level: NSWindow.Level) -> NSPanel {

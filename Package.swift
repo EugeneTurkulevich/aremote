@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "ARemote",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("27.0")],
     targets: [
         .target(name: "CMultitouch"),
         .target(name: "PointerEngine"),

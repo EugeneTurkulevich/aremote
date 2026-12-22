@@ -5,7 +5,8 @@ final class HUD {
     private let label = NSTextField(labelWithString: "")
     private let icon = NSImageView()
     private var hide: DispatchWorkItem?
-    private lazy var holder = PanelHolder { [label, icon] in
+    private let row = NSStackView()
+    private lazy var holder = PanelHolder { [label, icon, row] in
         let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         p.level = .statusBar
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
@@ -14,22 +15,10 @@ final class HUD {
         p.backgroundColor = .clear
         label.font = .systemFont(ofSize: 24, weight: .medium)
         icon.symbolConfiguration = .init(pointSize: 24, weight: .medium)
-        let row = NSStackView(views: [icon, label])
+        row.setViews([icon, label], in: .leading)
         row.spacing = 12
         row.edgeInsets = NSEdgeInsets(top: 16, left: 24, bottom: 16, right: 24)
-        row.translatesAutoresizingMaskIntoConstraints = false
-        let back = NSVisualEffectView()
-        back.material = .hudWindow
-        back.state = .active
-        back.wantsLayer = true
-        back.layer?.cornerRadius = 18
-        back.layer?.masksToBounds = true
-        back.addSubview(row)
-        NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: back.leadingAnchor), row.trailingAnchor.constraint(equalTo: back.trailingAnchor),
-            row.topAnchor.constraint(equalTo: back.topAnchor), row.bottomAnchor.constraint(equalTo: back.bottomAnchor),
-        ])
-        p.contentView = back
+        p.contentView = makeGlass(row, cornerRadius: 18)
         return p
     }
 
@@ -38,7 +27,7 @@ final class HUD {
         let p = holder.ready()
         label.stringValue = text
         icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-        p.setContentSize(p.contentView!.fittingSize)
+        p.setContentSize(row.fittingSize)
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         if let f = screen?.visibleFrame { p.setFrameOrigin(NSPoint(x: f.midX - p.frame.width / 2, y: f.minY + 120)) }
         p.alphaValue = 1
