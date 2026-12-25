@@ -38,6 +38,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let focus = FocusWatch()
     private var recentTouches: [[Touch]] = []   // the last 0.3 s as they came, hovering fingers too: for the log
     private var touchX: Double?   // where the finger is now, for a click
+    private var stale = StaleContacts(), touchCount = 0   // a touch left behind by the remote, and how many it reports
     private var fingers = ClickFingers()   // on the touchpad now: a click with two is a right click, like on a Mac
     private var clickedButton = CGMouseButton.left   // released with the touchpad, whatever the fingers do meanwhile
     private var siriPressed: DispatchWorkItem?   // Siri released once, waiting for a second press
@@ -148,11 +149,20 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard !display.isAsleep else { return }   // a light touch should not wake the display
         recentTouches = recentTouches.suffix(19) + [touches]
         // 3 = touch-down, 4 = touching. Other states are hovering or lifting.
-        let contacts = touches.filter { $0.state == 3 || $0.state == 4 }
+        let touching = touches.filter { $0.state == 3 || $0.state == 4 }
             .map { PointerEngine.Contact(id: $0.id, x: Double($0.x), y: Double($0.y)) }
-        if !contacts.isEmpty { zoom.remoteUsed() }
-        touchX = contacts.count == 1 ? contacts[0].x : nil
+        if !touching.isEmpty { zoom.remoteUsed() }
         let time = touches.first?.timestamp ?? 0
+        // A touch the remote goes on reporting after the finger has left would turn every move into a scroll.
+        let wasStale = stale.dropped
+        let contacts = stale.frame(touching, time: time)
+        if stale.dropped != wasStale || (touching.count != touchCount && max(touching.count, touchCount) > 1) {
+            // With the size of each: a touch the remote invents may differ from a finger in more than its stillness.
+            let sizes = touches.map { String(format: "#%d state=%d size %.2f axes %.1f/%.1f", $0.id, $0.state, $0.size, $0.major, $0.minor) }
+            logger.notice("touches: \(self.stale.description(touching), privacy: .public) | \(sizes.joined(separator: " "), privacy: .public)")
+        }
+        touchCount = touching.count
+        touchX = contacts.count == 1 ? contacts[0].x : nil
         fingers.frame(contacts, time: time)
         let overlay = screenMenu.isOpen || keyboard.isOpen || switcher.isOpen
         guard touchpadOn || overlay else { return }   // the menu and the keyboard cannot do without it
