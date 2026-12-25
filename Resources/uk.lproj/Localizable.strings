@@ -1,6 +1,7 @@
 "%@: no window to close" = "%@: немає вікна, яке можна закрити";
 "%@: pause and tracks" = "%@: пауза і треки";
 "Air mouse" = "Аеромиша";
+"Allow Bluetooth for ARemote in System Settings" = "Дозвольте ARemote доступ до Bluetooth у Системних параметрах";
 "Allow control of the Mac…" = "Надати дозвіл на керування Mac…";
 "and nose ↑ or ↓: brightness" = "і ніс ↑ чи ↓: яскравість";
 "and roll the remote: volume" = "і крутити пульт: гучність";
@@ -87,6 +88,8 @@
 "Profile: %@" = "Профіль: %@";
 "Put the Mac to sleep" = "Приспати Mac";
 "quieter" = "тихіше";
+"Reconnect the remote" = "Перепід'єднати пульт";
+"Reconnecting the remote…" = "Перепід'єднання пульта…";
 "Quit" = "Вийти";
 "remote" = "пульт";
 "Remote touchpad" = "Тачпад пульта";
@@ -105,6 +108,7 @@
 "The brightness of this display cannot be changed" = "Яскравість цього екрана змінити не можна";
 "The remote is asleep: press any button" = "Пульт спить: натисніть будь-яку кнопку";
 "The remote is connected" = "Пульт підключено";
+"The remote could not be reconnected" = "Не вдалося перепід'єднати пульт";
 "the remote wakes it" = "будить пульт";
 "This app: %@ in a window, %@ on the full screen" = "Ця програма: у вікні %@, на весь екран %@";
 "This app: %@ in the library, %@ while a film plays" = "Ця програма: у бібліотеці %@, поки грає фільм — %@";

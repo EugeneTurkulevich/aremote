@@ -1,1 +1,2 @@
 "NSAppleEventsUsageDescription" = "Lets the remote control the active player.";
+"NSBluetoothAlwaysUsageDescription" = "Reconnects the remote when you choose that in the menu.";

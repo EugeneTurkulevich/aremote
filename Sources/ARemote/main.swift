@@ -49,6 +49,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var reportedUpdate: [String] = []
     private var recent: [String] = []   // bundle IDs, the active app first
     private let sensors = MotionSensors()
+    private let link = RemoteLink()
     private var air = AirMouse(), sensorsUntil = Date.distantPast, sensorsIdle: Timer?
     private let dot = CursorHighlight(dot: true)
     private var dial: Dial?   // while a volume button is held
@@ -86,6 +87,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         sensors.onLog = { logger.notice("\($0, privacy: .public)") }
         sensors.onReport = { [unowned self] in handleMotion($0, $1) }
         buttons.onLog = { logger.notice("\($0, privacy: .public)") }
+        link.onLog = { logger.notice("\($0, privacy: .public)") }
         touch.onLog = { logger.notice("\($0, privacy: .public)") }
         buttons.onEvent = { [unowned self] in handle($0) }
         buttons.onRemoved = { [unowned self] in stopRepeat(); dial = nil; pendingVolume = nil; holds.values.forEach { $0.cancel() }; holds = [:]; switcher.cancel(); output.releaseAll() }
@@ -715,6 +717,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .busy: info(tr("Another app is using the remote"))
         case .ready: info(tr("The remote is connected"))
         }
+        if buttons.status != .disconnected {
+            menu.addItem(withTitle: tr("Reconnect the remote"), action: #selector(reconnectRemote), keyEquivalent: "").target = self
+        }
         if !canPost {
             menu.addItem(withTitle: tr("Allow control of the Mac…"), action: #selector(requestPermission), keyEquivalent: "").target = self
         }
@@ -754,6 +759,19 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let new = (sender.representedObject as? String).flatMap(Profile.Mode.init) else { return }
         chosenModes[modeKey] = new
         setMode(new)
+    }
+
+    /// For a touchpad that reports touches nobody made: `StaleContacts` only hides them.
+    @objc private func reconnectRemote() {
+        hud.show(tr("Reconnecting the remote…"), symbol: "arrow.triangle.2.circlepath")
+        link.reconnect { [hud] outcome in
+            switch outcome {
+            // In a hand it is back in a few seconds; lying untouched it waits for a button, as after sleep.
+            case .dropped: hud.show(tr("The remote is asleep: press any button"), symbol: "arrow.triangle.2.circlepath")
+            case .denied: hud.show(tr("Allow Bluetooth for ARemote in System Settings"), symbol: "exclamationmark.triangle")
+            case .notConnected, .failed: hud.show(tr("The remote could not be reconnected"), symbol: "exclamationmark.triangle")
+            }
+        }
     }
 
     @objc private func editProfiles() {

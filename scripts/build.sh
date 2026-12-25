@@ -31,6 +31,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>LSMinimumSystemVersion</key><string>27.0</string>
 <key>LSUIElement</key><$AGENT/>
 <key>NSAppleEventsUsageDescription</key><string>Lets the remote control the active player.</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Reconnects the remote when you choose that in the menu.</string>
 </dict></plist>
 P
 codesign --force --options runtime --entitlements scripts/ARemote.entitlements --sign "${SIGN_IDENTITY:-Apple Development}" "$APP"

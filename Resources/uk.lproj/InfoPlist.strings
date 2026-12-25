@@ -1,1 +1,2 @@
 "NSAppleEventsUsageDescription" = "Щоб кнопки пульта керували саме активним плеєром.";
+"NSBluetoothAlwaysUsageDescription" = "Щоб перепід'єднати пульт, коли ви обираєте це в меню.";

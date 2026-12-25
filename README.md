@@ -67,6 +67,7 @@ scripts/test.sh                # automated tests
 | Privacy & Security → System & App Protection Override, full | cursor, keys, window control |
 | Automation → Spotify, Music | Play and tracks in exactly these players; macOS asks by itself |
 | Folders (Documents, Downloads and so on) | the “Files” section; macOS asks by itself |
+| Bluetooth | “Reconnect the remote” in the app's menu; macOS asks at the first use |
 
 The first permission is broad: an app that has it can control every other app. While it is missing, ARemote's menu shows “Allow control of the Mac…”.
 
@@ -119,8 +120,9 @@ For all key names, see `codes` in `Sources/Profiles/Action.swift`.
 
 ## Limitations
 
-- **Private APIs.** The touchpad is read through MultitouchSupport. Display brightness, the keyboard backlight, the zoom, switching to full-screen windows and detecting Mission Control rely on macOS internals. A system update may break them.
+- **Private APIs.** The touchpad is read through MultitouchSupport. Display brightness, the keyboard backlight, the zoom, switching to full-screen windows, detecting Mission Control and reconnecting the remote rely on macOS internals. A system update may break them.
 - **Waking up.** Any button turns a dark display back on, but the remote cannot wake a Mac that is really asleep. For that reason “Turn the display off” in the on-screen menu keeps the Mac itself awake while it is on power. If macOS asks for a password after that, you need the keyboard or Touch ID.
+- **Touches nobody made.** The remote's touchpad now and then gets stuck and reports fingers that are not there: the cursor then scrolls instead of moving, and a click becomes a right click. The app leaves such touches out, but not always; “Reconnect the remote” in the app's menu clears the fault; the remote comes back in a few seconds or at the next button press.
 - **YouTube and Netflix** are controlled with the sites' own keys: if the cursor is in the search field, Play types a character there.
 - **The remote's microphone and IR transmitter** are not supported.
 
