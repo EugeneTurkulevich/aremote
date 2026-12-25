@@ -7,6 +7,8 @@ final class CinemaMode {
     private static let apps: Set = ["com.apple.TV", "com.colliderli.iina"]
     private static let sites: Set = ["netflix.com", "youtube.com"]
     private static let savedLevel = "cinemaSavedBacklight", menuHidden = "cinemaMenuBarHidden"
+    /// Only zero is dark: at 0.001, the lowest level the system itself sets, the keys are still lit.
+    private static let off: Float = 0.0005
 
     private let defaults = UserDefaults.standard
     private var isActive = false
@@ -64,7 +66,7 @@ final class CinemaMode {
     }
 
     private func dim() {
-        if defaults.object(forKey: Self.savedLevel) == nil, let level = KeyboardBacklight.level, level > 0.001 {
+        if defaults.object(forKey: Self.savedLevel) == nil, let level = KeyboardBacklight.level, level > Self.off {
             defaults.set(level, forKey: Self.savedLevel)
             KeyboardBacklight.set(0)
         }
@@ -78,7 +80,7 @@ final class CinemaMode {
     private func restore() {
         if let level = defaults.object(forKey: Self.savedLevel) as? Float {
             // Turned up by hand meanwhile: leave it so.
-            if let now = KeyboardBacklight.level, now <= 0.001 { KeyboardBacklight.set(level) }
+            if let now = KeyboardBacklight.level, now <= Self.off { KeyboardBacklight.set(level) }
             defaults.removeObject(forKey: Self.savedLevel)
         }
         if defaults.bool(forKey: Self.menuHidden) {
