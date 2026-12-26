@@ -23,6 +23,8 @@ The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as ar
 
 **On-screen menu:** swipe or use the volume buttons to move, Play or click to select, Menu to go back, TV or Esc on the Mac's keyboard to close. On “Sound” and “Brightness”, swipe left or right to change the value. The menu has media, open apps, the keyboard, sound output, display brightness, files, sleep and closing a window. When the screen is wide enough, the menu moves to the left and a picture of the remote takes the rest of the width: beside each button it says what the button does in both modes, for a press, a double press and a long press, with the active app's profile.
 
+![On-screen menu with the picture of the remote beside it](docs/menu.en.png)
+
 **List of open apps:** swipe left or right or use the volume buttons to move, Play or click to switch, Menu or TV to cancel. It closes by itself after 10 seconds.
 
 In the menu and in the app list, swipes in the middle of the touchpad move at once. Swipes up and down at the left quarter change the brightness, at the right quarter the system volume; like in remote mode, they count after the finger rests for a moment.

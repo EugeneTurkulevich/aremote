@@ -1,4 +1,5 @@
 import AppKit
+import MenuModel
 import Profiles
 import SwiftUI
 
@@ -371,6 +372,7 @@ struct RemoteHelpView: View {
 
 /// Draws the picture to a PNG, to check it without the remote:
 /// ARemote -renderHelp out.png [-renderProfile Music] [-renderMode remote] [-renderWidth 1240] [-renderTouchpadOff YES] [-renderGestures YES]
+/// With -renderMenu YES the on-screen menu stands to the left of it, as on the screen.
 @MainActor func renderHelp(to path: String) {
     let d = UserDefaults.standard
     let profile = Profile.builtIn.first { $0.name == d.string(forKey: "renderProfile") } ?? .fallback
@@ -378,8 +380,13 @@ struct RemoteHelpView: View {
     let help = RemoteHelp(profile: profile, mode: mode, touchpadOn: !d.bool(forKey: "renderTouchpadOff"), zoomEverything: false,
                           airMouse: d.bool(forKey: "renderGestures"), tiltGestures: d.bool(forKey: "renderGestures"))
     let width = d.double(forKey: "renderWidth") > 0 ? d.double(forKey: "renderWidth") : 1240
-    let view = RemoteHelpView(help: help.fitted(to: width))
-        .frame(width: width, height: 900).background(Color(white: 0.11)).environment(\.colorScheme, .dark)
+    let menu = d.bool(forKey: "renderMenu") ? MenuNavigator(title: "ARemote", SystemMenu().root) : nil
+    let picture = RemoteHelpView(help: help.fitted(to: width)).frame(width: width, height: 900)
+    let view = HStack(spacing: 24) {
+        if let menu { MenuView(nav: menu).background(RoundedRectangle(cornerRadius: 22).fill(Color(white: 0.17))) }
+        picture
+    }
+    .padding(menu == nil ? 0 : 24).background(Color(white: 0.11)).environment(\.colorScheme, .dark)
     let renderer = ImageRenderer(content: view)
     renderer.scale = 1
     guard let image = renderer.cgImage,
