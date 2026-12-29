@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import MenuModel
 import Profiles
 
@@ -12,7 +13,7 @@ final class SystemMenu {
     var toggleTiltGestures: () -> Void = {}
     var notify: (String) -> Void = { _ in }
     var turnDisplayOff: () -> Void = {}
-    var recentApps: () -> [String] = { [] }               // bundle IDs, the active app first
+    var recentApps: () -> [String] = { [] }               // appIDs, the active app first
 
     private var webApps: [String: URL] = [:]              // site -> app
 
@@ -73,7 +74,20 @@ final class SystemMenu {
             url.map { u in
                 MenuItem(title, .file(u.path), detail: running.contains(u.standardizedFileURL.path) ? tr("open") : nil, .run { launch(u) })
             }
-        }
+        } + mpv()
+    }
+
+    /// Without a bundle it is neither found nor opened the way apps are.
+    private func mpv() -> [MenuItem] {
+        let running = NSWorkspace.shared.runningApplications.first { $0.activationPolicy == .regular && ["exe:mpv", "io.mpv"].contains($0.appID) }
+        let program = ["/opt/homebrew/bin/mpv", "/usr/local/bin/mpv"].first(where: FileManager.default.isExecutableFile)
+        let bundle = installed("io.mpv")
+        guard running != nil || bundle != nil || program != nil else { return [] }
+        return [MenuItem("mpv", bundle.map { .file($0.path) } ?? .symbol("play.rectangle"), detail: running == nil ? nil : tr("open"), .run {
+            if let running { bringForward(running) }
+            else if let bundle { launch(bundle) }
+            else if let program { start(program) }
+        })]
     }
 
     private func installed(_ id: String) -> URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) }
@@ -82,7 +96,7 @@ final class SystemMenu {
 
     private func runningApps() -> [NSRunningApplication] {
         let recent = recentApps()
-        func rank(_ a: NSRunningApplication) -> Int { recent.firstIndex(of: a.bundleIdentifier ?? "") ?? .max }
+        func rank(_ a: NSRunningApplication) -> Int { recent.firstIndex(of: a.appID) ?? .max }
         return NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }
             .sorted { (rank($0), name($0)) < (rank($1), name($1)) }
     }
@@ -93,8 +107,8 @@ final class SystemMenu {
     private func switchApps() -> [MenuItem] {
         var apps = runningApps()
         // The active app goes last, so the previous one is a single click away.
-        if let first = apps.first, first.bundleIdentifier == recentApps().first { apps.append(apps.removeFirst()) }
-        return apps.map { a in MenuItem(name(a), icon(a), .run { a.bundleURL.map(launch) }) } + [
+        if let first = apps.first, first.appID == recentApps().first { apps.append(apps.removeFirst()) }
+        return apps.map { a in MenuItem(name(a), icon(a), .run { bringForward(a) }) } + [
             MenuItem(tr("Close window"), .symbol("xmark.app"), .open { [unowned self] in
                 runningApps().map { a in MenuItem(name(a), icon(a), .run { [unowned self] in closeWindow(a) }) }
             }),
@@ -159,6 +173,36 @@ final class SystemMenu {
             })),
         ]
     }
+}
+
+extension NSRunningApplication {
+    /// The bundle ID, or "exe:name" for a program that has none.
+    var appID: String { bundleIdentifier ?? "exe:" + (executableURL?.lastPathComponent ?? "") }
+}
+
+/// A running app, with or without a bundle: its full-screen window first, if there is one.
+func bringForward(_ app: NSRunningApplication) {
+    if app.bundleIdentifier != nil, let url = app.bundleURL { launch(url); return }
+    func front() {
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, true as CFBoolean)
+    }
+    if !showFullScreen(app, orElse: front) { front() }
+}
+
+/// A program with a window of its own, run without a terminal.
+private func start(_ program: String) {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: program)
+    process.arguments = ["--player-operation-mode=pseudo-gui"]   // a window that waits for a file
+    process.standardInput = FileHandle.nullDevice
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    // mpv looks for yt-dlp there, and an app started by macOS does not.
+    var environment = ProcessInfo.processInfo.environment
+    environment["PATH"] = (program as NSString).deletingLastPathComponent + ":" + (environment["PATH"] ?? "/usr/bin:/bin")
+    process.environment = environment
+    do { try process.run() } catch { logger.error("start \(program, privacy: .public): \(error.localizedDescription, privacy: .public)") }
 }
 
 /// Opens the app, or brings it forward when it runs: its full-screen window first, if there is one.

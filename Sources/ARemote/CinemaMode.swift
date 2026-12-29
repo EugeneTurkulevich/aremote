@@ -4,7 +4,7 @@ import Profiles
 /// While a full-screen video is in front: no keyboard backlight and no menu bar. Works without the remote.
 /// What was changed is kept in the defaults, so it can be put back after a crash too.
 final class CinemaMode {
-    private static let apps: Set = ["com.apple.TV", "com.colliderli.iina"]
+    private static let apps: Set = ["com.apple.TV", "com.colliderli.iina", "io.mpv", "exe:mpv"]
     private static let sites: Set = ["netflix.com", "youtube.com"]
     private static let savedLevel = "cinemaSavedBacklight", menuHidden = "cinemaMenuBarHidden"
     /// Only zero is dark: at 0.001, the lowest level the system itself sets, the keys are still lit.
@@ -62,7 +62,7 @@ final class CinemaMode {
 
     private static func videoIsInFront() -> Bool {
         guard let app = NSWorkspace.shared.frontmostApplication, FullScreen.isShowing(app.processIdentifier) else { return false }
-        return apps.contains(app.bundleIdentifier ?? "") || app.bundleURL.flatMap(WebApp.site).map(sites.contains) == true
+        return apps.contains(app.appID) || app.bundleURL.flatMap(WebApp.site).map(sites.contains) == true
     }
 
     private func dim() {

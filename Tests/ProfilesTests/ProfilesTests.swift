@@ -20,6 +20,17 @@ private func tempURL() -> URL {
     #expect(store.profile(for: "com.example.unknown").mode == .trackpad)
 }
 
+@Test func mpvIsKnownWithoutABundleToo() {
+    let store = ProfileStore(url: tempURL())
+    for id in ["exe:mpv", "io.mpv"] {
+        let mpv = store.profile(for: id)
+        #expect(mpv.mode(fullScreen: false) == .trackpad && mpv.mode(fullScreen: true) == .remote)
+        #expect(mpv.action(.playPause, in: .trackpad).text == "key:space")
+        #expect(mpv.action(.up).text == "media:volumeUp")
+        #expect(mpv.canTiltSeek)
+    }
+}
+
 @Test func fullScreenIsTheVideoOnSitesAndTheWindowElsewhere() {
     let store = ProfileStore(url: tempURL())
     #expect(store.profile(for: "x", site: "youtube.com").action(.fullScreen).text == "key:f")

@@ -484,8 +484,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func openPreviousApp() {
         for id in recent.dropFirst() {
-            let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first { $0.activationPolicy == .regular }
-            if let url = app?.bundleURL { launch(url); return }
+            let app = NSWorkspace.shared.runningApplications.first { $0.appID == id && $0.activationPolicy == .regular }
+            if let app { bringForward(app); return }
         }
         hud.show(tr("No previous app"), symbol: "arrow.uturn.backward")
     }
@@ -573,7 +573,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func activate(_ app: NSRunningApplication?) {
-        guard let id = app?.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return }
+        guard let id = app?.appID, app?.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
         frontID = id
         frontSite = app?.bundleURL.flatMap(WebApp.site)
         recent = [id] + recent.filter { $0 != id }

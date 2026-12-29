@@ -8,7 +8,7 @@ Tested only on macOS 27.3 with Apple silicon and an A1962 remote (Bluetooth `004
 
 ## Controls
 
-The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as arrow keys). The active app selects the mode, and Siri switches it by hand. A profile may want another mode while the app's full-screen window is in front: video players (IINA, QuickTime, Apple TV, YouTube, Netflix) and Google Photos are in trackpad mode in a window, to pick a file, an episode or a photo, and switch to remote mode on the full screen and back when it ends, however that happens. A mode chosen with Siri is kept for the app until ARemote quits, separately in a window and on the full screen.
+The remote has two modes: **trackpad** (cursor) and **remote** (swipes act as arrow keys). The active app selects the mode, and Siri switches it by hand. A profile may want another mode while the app's full-screen window is in front: video players (IINA, mpv, QuickTime, Apple TV, YouTube, Netflix) and Google Photos are in trackpad mode in a window, to pick a file, an episode or a photo, and switch to remote mode on the full screen and back when it ends, however that happens. A mode chosen with Siri is kept for the app until ARemote quits, separately in a window and on the full screen.
 
 | Button | Short press | Long press (0.5 s) |
 |---|---|---|
@@ -37,7 +37,7 @@ The touchpad works in the menu, in the app list and on the keyboard even when it
 
 ## Cinema mode
 
-Off by default; turn it on with “Cinema mode for full-screen video” in the app's menu. While a full-screen video from Apple TV, IINA, Netflix or YouTube (the last two as web apps) is in front, the keyboard backlight goes off and the menu bar is hidden. Both come back when you leave the video. It works without the remote, as long as ARemote is running.
+Off by default; turn it on with “Cinema mode for full-screen video” in the app's menu. While a full-screen video from Apple TV, IINA, mpv, Netflix or YouTube (the last two as web apps) is in front, the keyboard backlight goes off and the menu bar is hidden. Both come back when you leave the video. It works without the remote, as long as ARemote is running.
 
 ## Zoom for dialogs and menus
 
@@ -75,7 +75,7 @@ The first permission is broad: an app that has it can control every other app. W
 
 ## App profiles
 
-There are built-in profiles for IINA, QuickTime, Apple TV, Music, Spotify, Keynote, YouTube, YouTube Music, Netflix and Google Photos. Add your own with “Edit profiles…”. The file is here:
+There are built-in profiles for IINA, mpv, QuickTime, Apple TV, Music, Spotify, Keynote, YouTube, YouTube Music, Netflix and Google Photos. Add your own with “Edit profiles…”. The file is here:
 
 `~/Library/Application Support/ARemote/profiles.json`
 

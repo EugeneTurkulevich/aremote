@@ -11,7 +11,7 @@ public struct Profile: Codable {
     public let name: String                // built-in names are also translation keys
     /// Set for built-in profiles and their copies in the user's file. Raise it with every change of a built-in one.
     public let version: Int?
-    public let apps: [String]              // bundle IDs, or "site:netflix.com" for web apps
+    public let apps: [String]              // bundle IDs, "exe:mpv" for programs without one, or "site:netflix.com" for web apps
     public let mode: Mode                  // chosen when the app comes to the front
     public let fullScreenMode: Mode?       // while its full-screen window is in front; nil: the same as `mode`
     public let playerWindowMode: Mode?     // while a window without a title is in front, as Apple TV plays a film in
@@ -109,6 +109,11 @@ public struct Profile: Codable {
                 [.left: "player:previous", .right: "player:next", .up: "media:volumeUp", .down: "media:volumeDown",
                  .select: "player:playPause", .playPause: "player:playPause", .selectLeft: "media:previous", .selectRight: "media:next"],
                 trackpad: [.playPause: "click"]),
+        // Homebrew installs mpv as a bare program, without a bundle ID. It has no library to click in, so Play is Space
+        // in a window too. Its up and down keys jump a whole minute: the swipes are for the volume.
+        Profile("mpv", v: 1, ["exe:mpv", "io.mpv"], .trackpad, fullScreen: .remote,
+                [.up: "media:volumeUp", .down: "media:volumeDown", .select: "key:space", .playPause: "key:space",
+                 .selectLeft: "media:previous", .selectRight: "media:next"]),
         // Web apps. They cannot be scripted, so use the sites' own shortcuts.
         // Video sites: in a window Menu goes back, like in the browser; on the full screen it stays Escape, which leaves it.
         Profile("YouTube", v: 4, ["site:youtube.com"], .trackpad, fullScreen: .remote,

@@ -70,6 +70,7 @@ private func update(_ mine: Profile, from old: Profile, to new: Profile) -> Prof
         "Video 5 9f288633",
         "Apple TV 3 7f44291b",
         "Music 3 ddc1d52b",
+        "mpv 1 648c7cf5",
         "YouTube 4 3b6e6d7b",
         "Netflix 4 65b8ae46",
         "Google Photos 2 19e66f61",
